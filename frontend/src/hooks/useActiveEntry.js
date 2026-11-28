@@ -41,7 +41,7 @@ export function useActiveEntry() {
   // Runs a call that starts a timer (a new entry or a resumed one) and shows the running entry.
   // customer: the project's customer, shown next to the running timer
   const begin = (call, failed, project, customer) => exclusive(async () => {
-    const entry = await run(call, failed, { 409: msg`A timer is already running.` })
+    const entry = await run(call, failed, { 409: msg`A timer is already running.`, 422: msg`This project is archived. Restore it first.` })
     if (entry) {
       setActiveEntry({ ...entry, project_name: project.name, customer_id: customer?.id, customer_name: customer?.name })
       setAnnouncement({ kind: 'started', projectName: project.name })

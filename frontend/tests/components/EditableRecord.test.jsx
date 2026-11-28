@@ -115,4 +115,23 @@ describe('EditableRecord', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Neu AG löschen' }))
     expect(await axe(container)).toHaveNoViolations()
   })
+
+  test('has an archive button only with onArchive, named for the record and passing the record', async () => {
+    const { unmount } = renderRecord()
+    expect(screen.queryByRole('button', { name: /archivieren/ })).not.toBeInTheDocument()
+    unmount()
+
+    const onArchive = vi.fn()
+    renderRecord({ onArchive })
+    await userEvent.click(screen.getByRole('button', { name: 'Neu AG archivieren' }))
+
+    expect(onArchive).toHaveBeenCalledWith(item)
+  })
+
+  test('offers Restore for an archived record', () => {
+    renderRecord({ item: { ...item, archived_at: '2026-09-01T10:00:00Z' }, onArchive: vi.fn() })
+
+    expect(screen.getByRole('button', { name: 'Neu AG wiederherstellen' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Neu AG archivieren' })).not.toBeInTheDocument()
+  })
 })

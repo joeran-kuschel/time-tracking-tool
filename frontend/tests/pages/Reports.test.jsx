@@ -84,6 +84,25 @@ describe('Reports', () => {
     expect(api.getMonthlyReport).not.toHaveBeenCalled()
   })
 
+  test('lists archived customers in a group named Archiviert, and their report can be opened', async () => {
+    api.getMonthlyReport.mockResolvedValue(report)
+    renderReports('/reports/99', [...customers, { id: 3, name: 'Alt AG', archived_at: '2026-09-01T10:00:00Z' }])
+
+    expect(within(await screen.findByRole('group', { name: 'Archiviert' })).getAllByRole('option').map((o) => o.textContent)).toEqual(['Alt AG'])
+    await selectCustomer('Alt AG')
+
+    expect(api.getMonthlyReport).toHaveBeenCalledWith(3, 9, 2026, false, false)
+  })
+
+  test('shows the report of an archived customer opened by its address, with the customer selected', async () => {
+    api.getMonthlyReport.mockResolvedValue(report)
+    renderReports('/reports/3/2026-09', [...customers, { id: 3, name: 'Alt AG', archived_at: '2026-09-01T10:00:00Z' }])
+
+    await findLine(/Website/)
+
+    expect(screen.getByLabelText('Kunde')).toHaveValue('3')
+  })
+
   test('links back to the list of all reports', async () => {
     api.getMonthlyReport.mockResolvedValue(report)
     renderReports('/reports/1')

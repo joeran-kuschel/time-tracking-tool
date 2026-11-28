@@ -13,6 +13,7 @@ import HoursChart from '../components/dashboard/HoursChart'
 import ByCustomer from '../components/dashboard/ByCustomer'
 import BillingTable from '../components/dashboard/BillingTable'
 import RecentEntries from '../components/dashboard/RecentEntries'
+import { projectIsArchived } from '../archive'
 import { reportPath } from '../routes'
 import { roundingOfEntries } from '../rounding'
 import { ui } from '../ui'
@@ -53,6 +54,9 @@ function Dashboard({ timer, onResume, firstDay }) {
   const today = i18n.date(now, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
   const month = data ? monthEntries(data.entries, now) : []
   const customers = data ? byCustomer(month) : []
+  // Only active work can be tracked: the archived projects stay in the figures, but not in the shortcuts or on Resume
+  const activeProjects = data ? data.projects.filter((p) => !projectIsArchived(p)) : []
+  const archivedProjectIds = new Set((data?.projects ?? []).filter((p) => projectIsArchived(p)).map((p) => p.id))
   // The rule the server applied to the billing figures (one for all customers, or differing), named by the notes under them
   const rounding = roundingOfEntries(month)
 
@@ -81,8 +85,8 @@ function Dashboard({ timer, onResume, firstDay }) {
         <>
           <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]">
             <TrackTimeCard
-              projects={data.projects}
-              defaultProjectId={data.recent[0]?.project_id}
+              projects={activeProjects}
+              defaultProjectId={activeProjects.find((p) => p.id === data.recent[0]?.project_id)?.id}
               timer={timer}
               onSaved={load}
             />
@@ -99,7 +103,7 @@ function Dashboard({ timer, onResume, firstDay }) {
               lastMonthReports={data.lastMonthReports}
               rounding={rounding}
             />
-            <RecentEntries entries={data.recent} resume={{ onResume, timerRunning: Boolean(timer.activeEntry), busy: timer.busy }} />
+            <RecentEntries entries={data.recent} resume={{ onResume, timerRunning: Boolean(timer.activeEntry), busy: timer.busy, archived: (entry) => archivedProjectIds.has(entry.project_id) }} />
           </div>
         </>
       )}

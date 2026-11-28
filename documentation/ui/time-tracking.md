@@ -23,6 +23,8 @@ screens the sidebar sits above the main area (see [Design](design.md)).
   - The trash icon (**Delete**) asks in place first (*Delete Muster GmbH and all its projects and time entries?*). This
     can't be undone. While the running timer belongs to the customer, deleting fails with *Stop the running timer
     first.* After deleting, focus moves to the customer list.
+- The box icon (**Archive**, German *Archivieren*) between edit and delete takes a customer that is no longer worked on out
+  of the lists ([Archiving](#archiving)).
 - **Rounding** (German: *Rundung*) is one select in the customer form: **Use the global setting** (default),
   **No rounding**, or a step (**5 minutes**, **10 minutes**, **Quarter hour (15 minutes)**, **Half hour (30 minutes)**,
   **Hour (60 minutes)**) with **Up** or **To the nearest** (for example *Quarter hour (15 minutes), Up*). The labels are those
@@ -57,10 +59,24 @@ screens the sidebar sits above the main area (see [Design](design.md)).
   project still exists.
 - **Edit** (name, hourly rate) and **Delete** (with its time entries) appear at the end of the row for the selected
   project and work like for customers. After deleting, focus moves to the project row.
+- **Archive** works for the selected project like for customers ([Archiving](#archiving)).
 - **New project** (dashed button at the end of the row) opens a dialog with name and hourly rate. The rate starts with the
   **Default hourly rate for new projects** of the [Settings](settings.md) if there is one (empty otherwise) and stays
   editable; the default is read each time the dialog opens and is not stored on the project until it is saved. The new project is
   added but not selected.
+
+
+## Archiving
+
+A customer or project that is no longer worked on can be archived instead of deleted: it leaves the daily lists, while its entries, reports and invoices stay. (Deleting is still there and still warns that it cannot be undone.)
+
+- The box icon next to edit and delete is **Archive** (German: *Archivieren*), named for the record (*Archive Muster GmbH*). It needs no confirmation, because it can be undone. It fails with *Stop the running timer first.* while the running timer belongs to the record.
+- Archived customers and projects are hidden from the customer list and the project filter. **Show archived** (*Archivierte anzeigen*), a checkbox above the customer list that only exists while something is archived, shows them again with the label **Archived** (*Archiviert*) in text. A record you opened by its address stays visible while it is selected.
+- For an archived record the button says **Restore** (*Wiederherstellen*) and the page says *This customer is archived. Restore it to track time again.* (or *project*). Archiving a customer hides its projects with it and restoring it brings them back as they were; a project that was archived on its own stays archived.
+- **Time cannot be added** to archived work: the timer's **Start** is disabled with *This project or its customer is archived. Restore it to start the timer.*, **New project** and **Add time** are gone for an archived customer and offers only the active projects otherwise, the edit form of an entry does not offer an archived project to move it to, and **Resume** on an entry of archived work is disabled (*This project is archived. Restore it first.*). The server refuses it too (`422`). Existing entries of archived work stay in the list, the Entries page and the reports, and can still be edited or deleted.
+- After archiving a record that leaves the list, focus moves to the customer list or the project filter; with **Show archived** on it stays on the button, which now restores.
+- The customer selects on the Reports page, the list of reports, the Invoices page and the Entries filters list archived customers in a group **Archived**, so old reports and invoices stay reachable; the Entries project filter does the same for projects. The Dashboard's **Track time** choices leave archived work out, while its figures, chart and recent entries still include it.
+- Details: [Customers API](../backend/customers.md#archiving), [Projects API](../backend/projects.md#archiving), [Time entries](../backend/time-entries.md#archived-work).
 
 ## Month summary
 

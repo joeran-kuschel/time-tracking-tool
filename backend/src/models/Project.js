@@ -9,10 +9,11 @@ class Project {
     return result.rows;
   }
 
-  // All projects with their customer's name, ordered by customer, then project
+  // All projects with their customer's name and whether the customer is archived (customer_archived_at), ordered by
+  // customer, then project
   static async getAllWithCustomer() {
     const result = await pool.query(
-      `SELECT p.*, c.name as customer_name
+      `SELECT p.*, c.name as customer_name, c.archived_at AS customer_archived_at
        FROM projects p
        JOIN customers c ON p.customer_id = c.id
        ORDER BY c.name, p.name`
@@ -40,6 +41,27 @@ class Project {
       [name, hourlyRate ?? null, id]
     );
     return result.rows[0];
+  }
+
+  // Archives (true) or restores (false) a project, like Customer.setArchived; answers the project or undefined
+  static async setArchived(id, archived) {
+    const result = await pool.query(
+      `UPDATE projects
+       SET archived_at = CASE WHEN $1::boolean THEN COALESCE(archived_at, CURRENT_TIMESTAMP) ELSE NULL END, updated_at = CURRENT_TIMESTAMP
+       WHERE id = $2 RETURNING *`,
+      [archived, id]
+    );
+    return result.rows[0];
+  }
+
+  // Whether time can no longer be added to the project: it is archived or its customer is. Undefined for an unknown project.
+  static async isArchived(id) {
+    const result = await pool.query(
+      `SELECT (p.archived_at IS NOT NULL OR c.archived_at IS NOT NULL) AS archived
+       FROM projects p JOIN customers c ON p.customer_id = c.id WHERE p.id = $1`,
+      [id]
+    );
+    return result.rows[0]?.archived;
   }
 
   static async delete(id) {

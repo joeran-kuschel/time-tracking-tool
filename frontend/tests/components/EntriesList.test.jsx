@@ -89,6 +89,16 @@ describe('EntriesList', () => {
     expect(onUpdate).toHaveBeenCalledWith(entries[0], expect.objectContaining({ projectId: 7, description: 'Konzept überarbeitet' }))
   })
 
+  test('the edit form offers no archived project except the entry\'s own', async () => {
+    const archivedAt = '2026-09-01T10:00:00Z'
+    const list = [{ id: 7, name: 'Website', archived_at: archivedAt }, { id: 8, name: 'App' }, { id: 9, name: 'Alt', archived_at: archivedAt }]
+    render(<EntriesList entries={entries} projects={list} onUpdate={vi.fn()} onDelete={vi.fn()} />)
+
+    await userEvent.click(screen.getByRole('button', { name: /bearbeiten/ }))
+
+    expect([...screen.getByLabelText('Projekt').options].map((o) => o.textContent)).toEqual(['Website', 'App'])
+  })
+
   test('the edit form offers the earlier tasks of the entry\'s project, each once, and not those of other projects', async () => {
     const list = [
       { id: 1, project_id: 7, start_time: '2026-09-21T08:00:00Z', end_time: '2026-09-21T09:30:00Z', description: null, task: 'Fix login' },

@@ -7,7 +7,9 @@ import RecordActions from './RecordActions'
 // One record, edited in place or deleted after a confirmation.
 // children(actions) renders the record in view mode; actions are its edit and delete buttons.
 // form: { legend, fields, toValues(item), validate(values) (optional, see RecordForm) } for the edit form. onDeleted() should move focus somewhere that stays.
-function EditableRecord({ item, form, onUpdate, onDelete, deleteMessage, messages, onDeleted, children }) {
+// onArchive(item) (optional) adds a button that archives the record, or restores it when item.archived_at is set; the page
+// runs the call and shows its error.
+function EditableRecord({ item, form, onUpdate, onDelete, deleteMessage, messages, onDeleted, onArchive, children }) {
   const { t } = useLingui()
   const editable = useEditable({ onUpdate: (values) => onUpdate(item, values), onDelete: () => onDelete(item), onDeleted, messages })
   const name = item.name
@@ -35,6 +37,11 @@ function EditableRecord({ item, form, onUpdate, onDelete, deleteMessage, message
     <RecordActions
       editLabel={t`Edit ${name}`}
       deleteLabel={t`Delete ${name}`}
+      archive={onArchive && {
+        label: item.archived_at ? t`Restore ${name}` : t`Archive ${name}`,
+        archived: Boolean(item.archived_at),
+        onClick: () => onArchive(item),
+      }}
       onEdit={editable.startEdit}
       onDelete={editable.startDelete}
       editButton={editable.editButton}

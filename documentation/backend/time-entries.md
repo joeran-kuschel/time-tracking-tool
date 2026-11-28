@@ -37,6 +37,10 @@ both pass that check, so the database enforces the rule as well: the partial uni
 (Postgres error `23505`), the controller answers the same `409`. The frontend also sends only one start or stop at a
 time, see [Timer](../ui/timer.md).
 
+## Archived work
+
+No time is added to archived work, that is a project that is archived or whose customer is archived ([Projects API](projects.md#archiving)). Starting a timer, adding an entry by hand, resuming an entry and moving an entry to such a project answer `422` with `{ "error": "This project is archived. Restore it first" }`, and nothing changes. (`422`, not `409`, so the client can tell it from a running timer.) A running timer is checked first and answers `409`. Entries that already exist in archived work can still be edited and deleted, and they stay in the search, the reports and the dashboard figures.
+
 ## Updating entries
 
 Body: `{ endTime, startTime?, projectId?, description? }`. `endTime` is required (`400` otherwise).

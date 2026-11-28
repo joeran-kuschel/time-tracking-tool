@@ -21,6 +21,7 @@ import SetTaskBar from '../components/SetTaskBar'
 import { useBulkTask } from '../hooks/useBulkTask'
 import Modal from '../components/Modal'
 import { formatRate } from '../format'
+import { isArchived, projectIsArchived, withCustomerArchive } from '../archive'
 import { idFromParam, trackingPath } from '../routes'
 import { ui } from '../ui'
 import { cleanText, lineCount } from '../text'
@@ -33,6 +34,12 @@ const MAX_TAX_ID = 30
 const stopTimerFirst = msg`Stop the running timer first.`
 const customerMessages = { saveFailed: msg`Customer could not be saved.`, deleteFailed: msg`Customer could not be deleted.`, stopTimerFirst }
 const projectMessages = { saveFailed: msg`Project could not be saved.`, deleteFailed: msg`Project could not be deleted.`, stopTimerFirst }
+const archiveMessages = {
+  archiveCustomer: msg`Customer could not be archived.`,
+  restoreCustomer: msg`Customer could not be restored.`,
+  archiveProject: msg`Project could not be archived.`,
+  restoreProject: msg`Project could not be restored.`,
+}
 
 const chipClass = (selected) => `inline-flex min-h-[2.5rem] items-center gap-2 rounded-full border px-4 text-sm ${
   selected ? 'border-accent bg-accent font-semibold text-on-fill' : 'border-line-strong bg-surface text-ink hover:bg-paper'
@@ -55,6 +62,9 @@ function TimeTracking({ customers, onCustomersChange, timer, settings }) {
   const [runAdd, addError, clearAddError] = useAction()
   const [runProjectAction, projectError] = useAction()
   const [runEntriesAction, entriesError] = useAction()
+  const [runArchive, archiveError] = useAction()
+  // Archived customers and projects are hidden from the lists unless this is on (the selected one always stays visible)
+  const [showArchived, setShowArchived] = useState(false)
   const { t, i18n } = useLingui()
   // After deleting, focus moves to the list the record was in
   const customerList = useRef(null)
@@ -77,8 +87,26 @@ function TimeTracking({ customers, onCustomersChange, timer, settings }) {
   const customerTaxId = selectedCustomer?.tax_id
   const selectedProject = projects.find((p) => p.id === requestedProjectId) ?? null
   const selectedProjectId = selectedProject?.id ?? null
+
+  // After a project was archived (and left the list), the project filter gets focus once the project is deselected
+  const focusFilterOnDeselect = useRef(false)
+  useEffect(() => {
+    if (focusFilterOnDeselect.current && !selectedProjectId) {
+      focusFilterOnDeselect.current = false
+      projectGroup.current?.focus()
+    }
+  }, [selectedProjectId])
   // An address for a record that does not exist (any more)
   const customerMissing = Boolean(params.customerId) && !selectedCustomer
+  const visibleCustomers = customers.filter((c) => !isArchived(c) || showArchived || c.id === selectedCustomerId)
+  const visibleProjects = projects.filter((p) => !isArchived(p) || showArchived || p.id === selectedProjectId)
+  // The tool offers the toggle only when something is archived
+  const hasArchived = customers.some(isArchived) || projects.some(isArchived)
+  // Time can only be added to active work: not when the customer is archived, nor to an archived project
+  const customerArchived = isArchived(selectedCustomer)
+  const trackableProjects = customerArchived ? [] : projects.filter((p) => !isArchived(p))
+  const selectedProjectArchived = Boolean(selectedProject) && projectIsArchived(selectedProject, selectedCustomer)
+  const addEntryProjectId = trackableProjects.some((p) => p.id === selectedProjectId) ? selectedProjectId : trackableProjects[0]?.id
   const projectMissing = Boolean(params.projectId) && Boolean(selectedCustomer) && !selectedProject
     && (requestedProjectId === null || projectsOf === selectedCustomerId)
 
@@ -214,6 +242,50 @@ function TimeTracking({ customers, onCustomersChange, timer, settings }) {
     return deleted
   }
 
+  // Archiving takes a customer or project out of the daily lists (and restoring brings it back); its entries stay. When it
+  // leaves the list, focus moves to what stays; otherwise the button that was pressed keeps it.
+  // Runs the archive or restore call of a customer or project (whichever the record is not): { archiving } on success,
+  // null after a failure, which the page shows
+  const runArchiveCall = async (record, { archive, restore, archiveFailed, restoreFailed }) => {
+    const archiving = !isArchived(record)
+    const done = await runArchive(
+      () => (archiving ? archive(record.id) : restore(record.id)),
+      archiving ? archiveFailed : restoreFailed,
+      { 409: stopTimerFirst }
+    )
+    return done ? { archiving } : null
+  }
+
+  const archiveCustomer = async (customer) => {
+    const result = await runArchiveCall(customer, {
+      archive: (id) => api.archiveCustomer(id),
+      restore: (id) => api.unarchiveCustomer(id),
+      archiveFailed: archiveMessages.archiveCustomer,
+      restoreFailed: archiveMessages.restoreCustomer,
+    })
+    if (!result) return
+    await onCustomersChange()
+    if (result.archiving && !showArchived) {
+      navigate(trackingPath(), { replace: true })
+      customerList.current?.focus()
+    }
+  }
+
+  const archiveProject = async (project) => {
+    const result = await runArchiveCall(project, {
+      archive: (id) => api.archiveProject(id),
+      restore: (id) => api.unarchiveProject(id),
+      archiveFailed: archiveMessages.archiveProject,
+      restoreFailed: archiveMessages.restoreProject,
+    })
+    if (!result) return
+    if (result.archiving && !showArchived) {
+      focusFilterOnDeselect.current = true
+      navigate(trackingPath(selectedCustomerId), { replace: true })
+    }
+    await loadProjects(selectedCustomerId)
+  }
+
   // Projects
   const projectFields = [
     { name: 'name', label: t`Name`, required: true },
@@ -281,6 +353,7 @@ function TimeTracking({ customers, onCustomersChange, timer, settings }) {
     return created
   }
 
+  const archivedProjectIds = new Set(projects.filter((p) => projectIsArchived(p, selectedCustomer)).map((p) => p.id))
   const visibleEntries = selectedProject ? entries.filter((e) => e.project_id === selectedProject.id) : entries
   const entriesOf = selectedProject?.name ?? selectedCustomer?.name
 
@@ -293,7 +366,7 @@ function TimeTracking({ customers, onCustomersChange, timer, settings }) {
             <Trans>All projects</Trans>
           </button>
         )}
-        {projects.map((project) => {
+        {visibleProjects.map((project) => {
           const selected = project.id === selectedProjectId
           return (
             <button
@@ -304,16 +377,19 @@ function TimeTracking({ customers, onCustomersChange, timer, settings }) {
             >
               {project.name}
               <span className={selected ? 'font-normal text-on-fill/90' : 'text-muted'}>{formatRate(i18n, project.hourly_rate)}</span>
+              {isArchived(project) && <span className={`text-xs ${selected ? 'text-on-fill/90' : 'text-muted'}`}><Trans>Archived</Trans></span>}
             </button>
           )
         })}
-        <button
-          onClick={() => openDialog('project')}
-          className="inline-flex min-h-[2.5rem] items-center gap-1.5 rounded-full border border-dashed border-line-strong px-3.5 text-sm text-ink hover:bg-surface"
-        >
-          <PlusIcon aria-hidden="true" className="h-4 w-4" />
-          <Trans>New project</Trans>
-        </button>
+        {!customerArchived && (
+          <button
+            onClick={() => openDialog('project')}
+            className="inline-flex min-h-[2.5rem] items-center gap-1.5 rounded-full border border-dashed border-line-strong px-3.5 text-sm text-ink hover:bg-surface"
+          >
+            <PlusIcon aria-hidden="true" className="h-4 w-4" />
+            <Trans>New project</Trans>
+          </button>
+        )}
       </div>
       {actions && <div className="ml-auto flex gap-1">{actions}</div>}
     </div>
@@ -331,8 +407,14 @@ function TimeTracking({ customers, onCustomersChange, timer, settings }) {
             <PlusIcon aria-hidden="true" className="h-4 w-4" />
           </button>
         </div>
+        {hasArchived && (
+          <label className="mb-2 flex min-h-[2.75rem] items-center gap-2 px-2 text-sm">
+            <input type="checkbox" checked={showArchived} onChange={(e) => setShowArchived(e.target.checked)} className="h-5 w-5 accent-accent" />
+            <Trans>Show archived</Trans>
+          </label>
+        )}
         <ul ref={customerList} tabIndex={-1} aria-label={t`Customers`} className="flex flex-wrap gap-1 lg:flex-col">
-          {customers.map((customer) => {
+          {visibleCustomers.map((customer) => {
             const selected = customer.id === selectedCustomerId
             const running = customer.id === timer.activeEntry?.customer_id
             return (
@@ -345,6 +427,7 @@ function TimeTracking({ customers, onCustomersChange, timer, settings }) {
                   }`}
                 >
                   <span className="flex-1 truncate">{customer.name}</span>
+                  {isArchived(customer) && <span className="text-xs text-muted"><Trans>Archived</Trans></span>}
                   {running && (
                     <>
                       <span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-full bg-danger" />
@@ -367,6 +450,7 @@ function TimeTracking({ customers, onCustomersChange, timer, settings }) {
               form={customerForm}
               onUpdate={updateCustomer}
               onDelete={deleteCustomer}
+              onArchive={archiveCustomer}
               deleteMessage={({ name: customerName }) => t`Delete ${customerName} and all its projects and time entries?`}
               messages={customerMessages}
               onDeleted={() => customerList.current?.focus()}
@@ -379,6 +463,7 @@ function TimeTracking({ customers, onCustomersChange, timer, settings }) {
                     {selectedCustomer.address && <p className="whitespace-pre-line text-sm text-muted">{selectedCustomer.address}</p>}
                     {customerTaxId && <p className="text-sm text-muted">{t`Tax ID: ${customerTaxId}`}</p>}
                     {customerRounding && <p className="text-sm text-muted">{t`Rounding: ${customerRounding}`}</p>}
+                    {customerArchived && <p className="text-sm font-medium text-muted"><Trans>This customer is archived. Restore it to track time again.</Trans></p>}
                   </div>
                   <div className="flex gap-1">{actions}</div>
                 </div>
@@ -392,6 +477,7 @@ function TimeTracking({ customers, onCustomersChange, timer, settings }) {
                 form={projectForm}
                 onUpdate={updateProject}
                 onDelete={deleteProject}
+                onArchive={archiveProject}
                 deleteMessage={({ name: projectName }) => t`Delete ${projectName} and all its time entries?`}
                 messages={projectMessages}
                 onDeleted={() => setProjectFocusRequest((n) => n + 1)}
@@ -408,7 +494,11 @@ function TimeTracking({ customers, onCustomersChange, timer, settings }) {
                 linkText={t`Show all projects`}
               />
             )}
+            {selectedProjectArchived && !customerArchived && (
+              <p className="text-sm font-medium text-muted"><Trans>This project is archived. Restore it to track time again.</Trans></p>
+            )}
             <ErrorMessage message={projectError} />
+            <ErrorMessage message={archiveError} />
           </>
         ) : (
           <>
@@ -434,6 +524,7 @@ function TimeTracking({ customers, onCustomersChange, timer, settings }) {
             error={timer.error}
             busy={timer.busy}
             focusStopRequest={stopFocusRequest}
+            archived={selectedProjectArchived}
           />
           {selectedCustomer && (
             <MonthSummary entries={entries} projects={projects} customerId={selectedCustomer.id} rounding={roundingOfEntries(entries)} />
@@ -445,7 +536,7 @@ function TimeTracking({ customers, onCustomersChange, timer, settings }) {
           <section aria-labelledby={entriesHeadingId} className={`${ui.card} flex flex-col gap-4`}>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 id={entriesHeadingId} className="text-lg font-semibold"><Trans>Entries for {entriesOf}</Trans></h2>
-              {projects.length > 0 && (
+              {trackableProjects.length > 0 && (
                 <button onClick={() => openDialog('entry')} className={ui.buttonSecondary}>
                   <PlusIcon aria-hidden="true" className="h-4 w-4" />
                   <Trans>Add time</Trans>
@@ -455,8 +546,8 @@ function TimeTracking({ customers, onCustomersChange, timer, settings }) {
             <ErrorMessage message={entriesError} />
             <SetTaskBar count={bulk.selection.count} done={bulk.done} suggestions={tasksOfAll(entries)} onApply={bulk.apply}
               onClear={bulk.selection.clear} busy={bulk.busy} error={bulk.error} />
-            <EntriesList entries={visibleEntries} projects={projects} onUpdate={updateEntry} onDelete={deleteEntry}
-              resume={{ onResume: resumeEntry, timerRunning: Boolean(timer.activeEntry), busy: timer.busy }} selection={bulk.selection} />
+            <EntriesList entries={visibleEntries} projects={withCustomerArchive(projects, selectedCustomer)} onUpdate={updateEntry} onDelete={deleteEntry}
+              resume={{ onResume: resumeEntry, timerRunning: Boolean(timer.activeEntry), busy: timer.busy, archived: (entry) => archivedProjectIds.has(entry.project_id) }} selection={bulk.selection} />
           </section>
         )}
       </div>
@@ -470,7 +561,7 @@ function TimeTracking({ customers, onCustomersChange, timer, settings }) {
           onSubmit={addProject} onCancel={closeDialog} error={addError} />
       </Modal>
       <Modal title={t`Add time`} open={dialog === 'entry'} onClose={closeDialog}>
-        <EntryForm projects={projects} projectId={selectedProjectId ?? projects[0]?.id} taskSuggestions={tasksOf(entries, selectedProjectId ?? projects[0]?.id)} submitLabel={t`Save`}
+        <EntryForm projects={trackableProjects} projectId={addEntryProjectId} taskSuggestions={tasksOf(entries, addEntryProjectId)} submitLabel={t`Save`}
           onSubmit={addEntry} onCancel={closeDialog} error={addError} />
       </Modal>
     </div>

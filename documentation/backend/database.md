@@ -9,8 +9,8 @@ Defined in `backend/migrations/001_init_schema.sql`, `002_report_status.sql`, `0
 
 | Table | Columns | Relations |
 |---|---|---|
-| `customers` | `id`, `name`, `email`, `rounding_minutes`, `rounding_direction` (both empty: the global rounding setting; see [Customers API](customers.md#rounding-rule)), `address` (varchar(300)) and `tax_id` (varchar(30)) for invoices (`NULL` = not set), `report_language` (`de`, `en` or empty: the language of the app; see [Customers API](customers.md#report-language)), `created_at`, `updated_at` | |
-| `projects` | `id`, `customer_id`, `name`, `hourly_rate` (decimal 10,2, default 0), `created_at`, `updated_at` | `customer_id` → `customers`, `ON DELETE CASCADE` |
+| `customers` | `id`, `name`, `email`, `rounding_minutes`, `rounding_direction` (both empty: the global rounding setting; see [Customers API](customers.md#rounding-rule)), `address` (varchar(300)) and `tax_id` (varchar(30)) for invoices (`NULL` = not set), `archived_at` (`NULL` = active, see [Customers API](customers.md#archiving)), `report_language` (`de`, `en` or empty: the language of the app; see [Customers API](customers.md#report-language)), `created_at`, `updated_at` | |
+| `projects` | `id`, `customer_id`, `name`, `hourly_rate` (decimal 10,2, default 0), `archived_at` (`NULL` = active, see [Projects API](projects.md#archiving)), `created_at`, `updated_at` | `customer_id` → `customers`, `ON DELETE CASCADE` |
 | `time_entries` | `id`, `project_id`, `start_time`, `end_time` (null while running), `description`, `task` (optional, up to 100 characters), `created_at`, `updated_at` | `project_id` → `projects`, `ON DELETE CASCADE` |
 | `report_status` | `customer_id`, `year`, `month` (1–12), `status` (`draft`, `ready` or `sent`), `updated_at`; primary key `(customer_id, year, month)` | `customer_id` → `customers`, `ON DELETE CASCADE` |
 | `users` | `id`, `email` (unique, lower case), `password_hash`, `created_at` | |

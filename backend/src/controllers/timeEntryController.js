@@ -12,6 +12,9 @@ const isValidTime = (value) => typeof value === 'string' && !Number.isNaN(Date.p
 // Postgres error code of a unique index; for time entries only one_running_timer can raise it on insert
 const UNIQUE_VIOLATION = '23505';
 const TIMER_RUNNING = { error: 'A timer is already running' };
+// Time is not added to archived work (the project or its customer is archived) until it is restored; 422, not 409, so the
+// client can tell it from a running timer
+const ARCHIVED = { error: 'This project is archived. Restore it first' };
 
 // The columns are TIMESTAMP WITHOUT TIME ZONE and Postgres drops a UTC offset when it casts text, so times are stored
 // as the UTC instant that was validated ("07:30-02:00" would otherwise be stored as 07:30).
@@ -50,6 +53,9 @@ exports.create = async (req, res) => {
     // The index one_running_timer catches two starts that pass this check at the same time.
     if (!endTime && await TimeEntry.getActive()) {
       return res.status(409).json(TIMER_RUNNING);
+    }
+    if (await Project.isArchived(projectId)) {
+      return res.status(422).json(ARCHIVED);
     }
 
     const entry = await TimeEntry.create(projectId, toUtc(startTime), endTime ? toUtc(endTime) : null, description, task.value);
@@ -98,6 +104,9 @@ exports.update = async (req, res) => {
       if (!target || target.customer_id !== current.customer_id) {
         return res.status(400).json({ error: 'Entries can only move to a project of the same customer' });
       }
+      if (await Project.isArchived(projectId)) {
+        return res.status(422).json(ARCHIVED);
+      }
     }
 
     const updated = await TimeEntry.update(req.params.id, {
@@ -127,6 +136,9 @@ exports.resume = async (req, res) => {
     }
     if (await TimeEntry.getActive()) {
       return res.status(409).json(TIMER_RUNNING);
+    }
+    if (await Project.isArchived(entry.project_id)) {
+      return res.status(422).json(ARCHIVED);
     }
 
     const resumed = await TimeEntry.resume(req.params.id);

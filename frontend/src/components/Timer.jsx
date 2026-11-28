@@ -13,9 +13,10 @@ import ErrorMessage from './ErrorMessage'
 // bare: without card and "Timer" heading, for a place that already names it (the dashboard's Timer tab).
 // busy: a start or stop is being sent; the button stays focusable but is marked disabled.
 // taskSuggestions: the project's earlier tasks, offered by the Task field; onStart(description, task).
+// archived: the selected project (or its customer) is archived, so the timer cannot start until it is restored.
 // focusStopRequest: a counter that a page raises after it started the timer from elsewhere (Resume on an entry): the
 // Stop button takes focus once the timer runs, since the button that was clicked is gone or disabled.
-function Timer({ project, activeEntry, onStart, onStop, error, busy = false, bare = false, focusStopRequest = 0, taskSuggestions = [] }) {
+function Timer({ project, activeEntry, onStart, onStop, error, busy = false, bare = false, focusStopRequest = 0, taskSuggestions = [], archived = false }) {
   const [description, setDescription] = useState('')
   const [task, setTask] = useState('')
   const { t, i18n } = useLingui()
@@ -33,7 +34,7 @@ function Timer({ project, activeEntry, onStart, onStop, error, busy = false, bar
     if (focusStopRequest && isRunning) stopButton.current?.focus()
   }, [focusStopRequest, isRunning])
   const otherProjectSelected = isRunning && project && project.id !== activeEntry.project_id
-  const canStart = Boolean(project)
+  const canStart = Boolean(project) && !archived
 
   const handleStart = async () => {
     if (!canStart) return
@@ -106,7 +107,9 @@ function Timer({ project, activeEntry, onStart, onStop, error, busy = false, bar
       </div>
 
       {!isRunning && !canStart && (
-        <p id="timer-hint" className="text-sm text-muted"><Trans>Select a project to start the timer.</Trans></p>
+        <p id="timer-hint" className="text-sm text-muted">
+          {archived ? <Trans>This project or its customer is archived. Restore it to start the timer.</Trans> : <Trans>Select a project to start the timer.</Trans>}
+        </p>
       )}
 
       {otherProjectSelected && (

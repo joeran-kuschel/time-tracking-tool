@@ -51,6 +51,18 @@ class Customer {
     return result.rows[0];
   }
 
+  // Archives (true) or restores (false) a customer; archiving an archived one keeps its first archived_at. Answers the
+  // customer, or undefined when it is unknown. Its projects, entries and reports stay.
+  static async setArchived(id, archived) {
+    const result = await pool.query(
+      `UPDATE customers
+       SET archived_at = CASE WHEN $1::boolean THEN COALESCE(archived_at, CURRENT_TIMESTAMP) ELSE NULL END, updated_at = CURRENT_TIMESTAMP
+       WHERE id = $2 RETURNING *`,
+      [archived, id]
+    );
+    return result.rows[0];
+  }
+
   static async delete(id) {
     const result = await pool.query('DELETE FROM customers WHERE id = $1 RETURNING *', [id]);
     return result.rows[0];

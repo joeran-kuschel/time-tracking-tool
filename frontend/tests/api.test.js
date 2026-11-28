@@ -309,6 +309,19 @@ describe('api', () => {
     expect(fetch.mock.calls[0][0]).toMatch(/\/reports\/overview\?limit=50&offset=0&tz=Europe%2FBerlin$/)
   })
 
+  test.each([
+    ['archiveCustomer', '/customers/3/archive'],
+    ['unarchiveCustomer', '/customers/3/unarchive'],
+    ['archiveProject', '/projects/3/archive'],
+    ['unarchiveProject', '/projects/3/unarchive'],
+  ])('%s posts to %s', async (name, path) => {
+    const fetch = mockFetch(200, { id: 3 })
+    await api[name](3)
+
+    expect(fetch.mock.calls[0][0].endsWith(path)).toBe(true)
+    expect(fetch.mock.calls[0][1].method).toBe('POST')
+  })
+
   test('asks for the dashboard of a range and month', async () => {
     const fetch = mockFetch(200, {})
     await api.getDashboard('2026-08-31T22:00:00.000Z', '2026-09-30T22:00:00.000Z', 9, 2026)

@@ -12,6 +12,7 @@ All paths are under `/api/customers`.
 | `GET` | `/:id` | One customer, or `404` |
 | `POST` | `/` | Create a customer |
 | `PUT` | `/:id` | Replace name and email; set, change or remove the rounding rule and the report language if the body names them |
+| `POST` | `/:id/archive`, `/:id/unarchive` | Archive a customer or restore it, see [Archiving](#archiving) |
 | `DELETE` | `/:id` | Delete a customer |
 
 ## Fields
@@ -24,6 +25,7 @@ All paths are under `/api/customers`.
 | `rounding_minutes`, `rounding_direction` | smallint, text | The customer's own [rounding rule](reports.md#rounding), see below; both `null` means the global setting (every customer until a rule is set) |
 | `report_language` | text | The language of the customer's PDF and CSV reports (`de` or `en`), see [Report language](#report-language); `null` means the language of the app (every customer until one is set) |
 | `address`, `tax_id` | text, max. 300 (at most 6 lines) / max. 30 (one line) | The customer's address and tax ID for invoices, see [Details for invoices](#details-for-invoices); `null` when not set |
+| `archived_at` | timestamp | `null` for an active customer, otherwise when it was archived, see [Archiving](#archiving) |
 | `created_at`, `updated_at` | timestamp | Set by the database; `updated_at` changes on `PUT` |
 
 ## Details for invoices
@@ -70,6 +72,15 @@ rows have the columns above):
   `config/settingsOptions.js` disagree. Existing customers have neither and so use the global setting.
 - The rule that applies to an entry is the one of its customer, otherwise the global one (`utils/rounding.js`,
   `ruleOfEntry`); see [Reports API](reports.md#rounding) for what it does.
+
+## Archiving
+
+A customer that is no longer worked on can be archived instead of deleted: `POST /:id/archive` sets `archived_at` and `POST /:id/unarchive` clears it; both answer the customer. Archiving an archived customer keeps its first `archived_at`.
+
+- The lists (`GET /`, the projects of a customer) still return archived customers with `archived_at`; the client hides them. Nothing is deleted: the projects, entries, reports and invoices stay, and the Entries search and the reports still include them.
+- The customer's projects keep their own `archived_at`, so restoring the customer brings them back as they were. A project is "archived" when it or its customer is.
+- No time can be added to an archived customer's projects ([Time entries](time-entries.md#archived-work)).
+- `409` (*Stop the running timer before archiving*) while the running timer belongs to one of its projects, like deleting. Restoring is always allowed. `404` for an unknown id.
 
 ## Behavior
 

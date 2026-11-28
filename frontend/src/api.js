@@ -117,6 +117,10 @@ export const api = {
 
   deleteCustomer: (id) => request(`/customers/${id}`, { method: 'DELETE' }),
 
+  // Archiving hides a customer (or project) from the daily lists and keeps its entries; 409: the running timer belongs to it
+  archiveCustomer: (id) => request(`/customers/${id}/archive`, { method: 'POST' }),
+  unarchiveCustomer: (id) => request(`/customers/${id}/unarchive`, { method: 'POST' }),
+
   // Projects
   getProjects: (customerId) => request(`/projects/customer/${customerId}`),
 
@@ -127,6 +131,8 @@ export const api = {
     request(`/projects/${id}`, { method: 'PUT', body: { name, hourlyRate } }),
 
   deleteProject: (id) => request(`/projects/${id}`, { method: 'DELETE' }),
+  archiveProject: (id) => request(`/projects/${id}/archive`, { method: 'POST' }),
+  unarchiveProject: (id) => request(`/projects/${id}/unarchive`, { method: 'POST' }),
 
   // Time Entries; without endTime, createTimeEntry starts the timer. task: the name that entries of one activity share
   createTimeEntry: (projectId, startTime, description, endTime, task) =>
