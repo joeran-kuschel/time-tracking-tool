@@ -1,5 +1,6 @@
 jest.mock('../src/models/TimeEntry');
 jest.mock('../src/models/Customer');
+jest.mock('../src/models/Project');
 jest.mock('../src/models/Settings');
 jest.mock('../src/models/Logo');
 jest.mock('../src/models/ReportStatus', () => ({
@@ -14,6 +15,7 @@ jest.mock('../src/utils/pdfGenerator', () => ({
 
 const TimeEntry = require('../src/models/TimeEntry');
 const Customer = require('../src/models/Customer');
+const Project = require('../src/models/Project');
 const ReportStatus = require('../src/models/ReportStatus');
 const Settings = require('../src/models/Settings');
 const Logo = require('../src/models/Logo');
@@ -262,6 +264,182 @@ describe('reportController.exportCsv', () => {
     const paths = router.stack.filter((layer) => layer.route?.methods.get).map((layer) => layer.route.path);
 
     expect(paths).toContain('/customer/:customerId/csv');
+  });
+});
+
+describe('reportController.exportCsv for a free period and one project', () => {
+  const work = (extra) => ({ id: 1, project_id: 5, project_name: 'Web', hourly_rate: '60.00', description: null, start_time: '2026-09-21T08:00:00Z', end_time: '2026-09-21T08:20:00Z', ...extra });
+  const request = (query = {}) => ({ params: { customerId: '1' }, query: { from: '2026-09-01', to: '2026-10-31', lang: 'en', ...query } });
+  const csv = async (query, entries = [work()], customer = {}) => {
+    Customer.getById.mockResolvedValue({ id: 1, name: 'Muster', ...customer });
+    TimeEntry.getByCustomerIdInRange.mockResolvedValue(entries);
+    const res = mockResponse();
+    await controller.exportCsv(request(query), res);
+    return res;
+  };
+
+  beforeEach(() => {
+    Customer.getById.mockReset();
+    Project.getById.mockReset().mockResolvedValue({ id: 5, customer_id: 1 });
+    TimeEntry.getByCustomerIdInRange.mockReset();
+  });
+
+  test('looks up the days in the browser\'s time zone, to included, and names the file from_to', async () => {
+    const res = await csv({ from: '2026-10-25', to: '2026-10-25', tz: 'Europe/Berlin' });
+
+    // The 25th of October 2026 has 25 hours (end of daylight saving time), so the range is 25 hours long
+    expect(TimeEntry.getByCustomerIdInRange).toHaveBeenCalledWith('1', { from: '2026-10-24T22:00:00.000Z', to: '2026-10-25T23:00:00.000Z' }, 'Europe/Berlin');
+    expect(res.headers['Content-Disposition']).toBe('attachment; filename=time-report-Muster-2026-10-25_2026-10-25.csv');
+  });
+
+  test('has only 23 hours on the day daylight saving time starts', async () => {
+    await csv({ from: '2026-03-29', to: '2026-03-29', tz: 'Europe/Berlin' });
+
+    expect(TimeEntry.getByCustomerIdInRange.mock.calls[0][1]).toEqual({ from: '2026-03-28T23:00:00.000Z', to: '2026-03-29T22:00:00.000Z' });
+  });
+
+  test('takes a range over the end of a year and a leap day', async () => {
+    await csv({ from: '2027-12-31', to: '2028-02-29' });
+
+    expect(TimeEntry.getByCustomerIdInRange.mock.calls[0][1]).toEqual({ from: '2027-12-31T00:00:00.000Z', to: '2028-03-01T00:00:00.000Z' });
+  });
+
+  test('passes the project as a number after checking it belongs to the customer', async () => {
+    await csv({ projectId: '5' });
+
+    expect(Project.getById).toHaveBeenCalledWith('5');
+    expect(TimeEntry.getByCustomerIdInRange.mock.calls[0][3]).toBe(5);
+  });
+
+  test('does not pass a project without projectId', async () => {
+    await csv({});
+
+    expect(TimeEntry.getByCustomerIdInRange.mock.calls[0]).toHaveLength(3);
+    expect(Project.getById).not.toHaveBeenCalled();
+  });
+
+  test('takes projectId with a month too', async () => {
+    const res = mockResponse();
+    Customer.getById.mockResolvedValue({ id: 1, name: 'Muster' });
+    TimeEntry.getByCustomerIdInRange.mockResolvedValue([work()]);
+
+    await controller.exportCsv({ params: { customerId: '1' }, query: { month: '9', year: '2026', projectId: '5', lang: 'en' } }, res);
+
+    expect(TimeEntry.getByCustomerIdInRange.mock.calls[0][3]).toBe(5);
+    expect(res.headers['Content-Disposition']).toBe('attachment; filename=time-report-Muster-2026-9.csv');
+  });
+
+  test.each([
+    ['a project of another customer', { id: 5, customer_id: 2 }],
+    ['an unknown project', undefined],
+  ])('answers 404 for %s, before loading any entries', async (_name, project) => {
+    Project.getById.mockResolvedValue(project);
+
+    const res = await csv({ projectId: '5' });
+
+    expect(res.status).toHaveBeenCalledWith(404);
+    expect(res.json).toHaveBeenCalledWith({ error: 'Project not found' });
+    expect(TimeEntry.getByCustomerIdInRange).not.toHaveBeenCalled();
+  });
+
+  test('answers 404 for an unknown customer before looking the project up', async () => {
+    Customer.getById.mockResolvedValue(undefined);
+    const res = mockResponse();
+
+    await controller.exportCsv(request({ projectId: '5' }), res);
+
+    expect(res.json).toHaveBeenCalledWith({ error: 'Customer not found' });
+    expect(Project.getById).not.toHaveBeenCalled();
+  });
+
+  test.each(['abc', '0', '-1', '1.5', '', ' 5', '2147483648'])('answers 400 for the project id %p without looking anything up', async (projectId) => {
+    const res = mockResponse();
+
+    await controller.exportCsv(request({ projectId }), res);
+
+    expect(res.status).toHaveBeenCalledWith(400);
+    expect(res.json).toHaveBeenCalledWith({ error: 'projectId must be a positive whole number' });
+    expect(Customer.getById).not.toHaveBeenCalled();
+  });
+
+  test('checks amounts and group before the period', async () => {
+    const res = mockResponse();
+
+    await controller.exportCsv(request({ amounts: 'x', from: undefined }), res);
+
+    expect(res.json).toHaveBeenCalledWith({ error: 'amounts must be 0 or 1' });
+  });
+
+  test.each([
+    ['both given', { month: '9', year: '2026' }, 'Use either month and year or from and to, not both'],
+    ['from after to', { from: '2026-10-02', to: '2026-10-01' }, 'from must not be after to'],
+    ['to missing', { to: undefined }, 'from and to are required as dates (YYYY-MM-DD)'],
+    ['an impossible date', { to: '2026-02-30' }, 'from and to are required as dates (YYYY-MM-DD)'],
+    ['a year before 1000', { from: '0999-01-01' }, 'from and to are required as dates (YYYY-MM-DD)'],
+    ['a year after 9998', { to: '9999-12-31' }, 'from and to are required as dates (YYYY-MM-DD)'],
+    ['a date as a list', { from: ['2026-09-01', '2026-09-02'] }, 'from and to are required as dates (YYYY-MM-DD)'],
+  ])('answers 400 for %s without looking anything up', async (_name, change, error) => {
+    const res = mockResponse();
+
+    await controller.exportCsv(request(change), res);
+
+    expect(res.status).toHaveBeenCalledWith(400);
+    expect(res.json).toHaveBeenCalledWith({ error });
+    expect(Customer.getById).not.toHaveBeenCalled();
+  });
+
+  test('answers 404 with the word period for a period without entries', async () => {
+    const res = await csv({}, []);
+
+    expect(res.status).toHaveBeenCalledWith(404);
+    expect(res.json).toHaveBeenCalledWith({ error: 'No time entries found for the specified period' });
+    expect(res.send).not.toHaveBeenCalled();
+  });
+
+  test('accepts the same day as from and to, and a time zone it does not know as UTC', async () => {
+    await csv({ from: '2026-09-21', to: '2026-09-21', tz: 'Mars/Base' });
+
+    expect(TimeEntry.getByCustomerIdInRange).toHaveBeenCalledWith('1', { from: '2026-09-21T00:00:00.000Z', to: '2026-09-22T00:00:00.000Z' }, 'UTC');
+  });
+
+  describe('with a billable unit', () => {
+    const october = work({ id: 2, start_time: '2026-10-02T08:00:00Z', end_time: '2026-10-02T08:20:00Z' });
+    const rows = (res) => res.send.mock.calls[0][0].split('\r\n').slice(1, -1);
+
+    test('rounds up each month of the period, naming the month in the adjustment row', async () => {
+      const res = await csv({}, [october, work()], { billable_unit_minutes: 60 });
+
+      expect(rows(res).slice(2)).toEqual(['2026-09,,,Muster,Web,Rounding up to 1 hour,0.67', '2026-10,,,Muster,Web,Rounding up to 1 hour,0.67']);
+    });
+
+    test('rounds the month of a month export once, with no month in the row', async () => {
+      const res = mockResponse();
+      Customer.getById.mockResolvedValue({ id: 1, name: 'Muster', billable_unit_minutes: 60 });
+      TimeEntry.getByCustomerIdInRange.mockResolvedValue([work()]);
+
+      await controller.exportCsv({ params: { customerId: '1' }, query: { month: '9', year: '2026', lang: 'en' } }, res);
+
+      expect(rows(res)[1]).toBe(',,,Muster,Web,Rounding up to 1 hour,0.67');
+    });
+
+    test('in the table grouped by task with amounts, each month has its own adjustment with its amount', async () => {
+      const task = { task: 'Concept', end_time: '2026-09-21T08:20:00Z' };
+      const entries = [
+        work({ id: 3, ...task, start_time: '2026-10-02T09:00:00Z', end_time: '2026-10-02T09:10:00Z' }),
+        work({ id: 2, ...task, start_time: '2026-10-02T08:00:00Z', end_time: '2026-10-02T08:10:00Z' }),
+        work({ id: 1, ...task }),
+      ];
+
+      const res = await csv({ group: 'task', amounts: '1' }, entries, { billable_unit_minutes: 60 });
+
+      // September: 20 min -> 1 hour (40 more minutes, 40.00 EUR at 60 per hour); October: two entries of 10 min on one day are one row of 20 min
+      expect(rows(res)).toEqual([
+        expect.stringMatching(/^2026-10-02,/),
+        expect.stringMatching(/^2026-09-21,/),
+        '2026-09,Muster,Web,,Rounding up to 1 hour,0.67,,40.00',
+        '2026-10,Muster,Web,,Rounding up to 1 hour,0.67,,40.00',
+      ]);
+    });
   });
 });
 

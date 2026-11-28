@@ -147,6 +147,15 @@ Every finished entry in the list has a checkbox (*Auswählen: Website, Di., 22. 
   soon as the timer starts, also when it is started or stopped from the header. It can't be edited or deleted; stop
   the timer first.
 
+### Exporting a free period
+
+**Export CSV** (German: **CSV exportieren**), next to **Add time** in the heading of the entries, opens a dialog with two date fields, **From** (*Von*) and **To (included)** (*Bis (einschließlich)*), set to the first day of this month and today. A sentence names what is exported: the selected project (*Entries for Website, starting on these days.*) or all projects of the customer. **Download CSV** loads the file in the language of the app (the customer's report language wins, see the [Reports API](../backend/reports.md#free-period-and-one-project)) and closes the dialog; **Cancel** or Escape close it without a download.
+
+- The labels are visible, the fields are native date inputs and the dialog is keyboard operable; focus returns to the button when it closes.
+- A first day after the last day is refused before any request, with *The first day must not be after the last day.* (`role="alert"`, linked to the **To** field by `aria-describedby`). A single day is fine.
+- A failed download shows *CSV could not be downloaded.* in the dialog (`role="alert"`) and keeps it open; for a period without entries it adds *There are no entries in this period.*, for dates the server refuses *Check the dates.* The error is gone when the dialog is opened again.
+- The month report on the [Reports page](reports.md) is unchanged; this export has no amounts and no "sum per day and task" choice.
+
 ### Resuming an entry
 
 **Resume** (*Fortsetzen*), the play button before **Edit** on a finished entry, runs that entry on again as the
@@ -179,5 +188,6 @@ Loading or saving failures are shown next to the part they belong to. See [Error
 - `components/RecordForm.jsx`: forms with visible labels, for creating and editing
 - `components/Modal.jsx`: the add dialogs
 - `components/EntryForm.jsx`, `entryTime.js`: the time entry form and its local date/time conversion
+- `components/ExportForm.jsx`: the dates of the CSV export for a free period (`api.downloadPeriodCSV`)
 - `components/EntriesList.jsx`, `components/ConfirmDelete.jsx`, `hooks/useEditable.js`: editing and deleting in place
 - Tests: `frontend/tests/App.test.jsx` and a test file per component, hook and module in `frontend/tests/`, mirroring `src/`

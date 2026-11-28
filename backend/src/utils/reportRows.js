@@ -19,6 +19,18 @@ const timeInZone = (value, timeZone) =>
 const text = (value) => ({ text: value ?? '' });
 const number = (value) => ({ number: value });
 
+// The projects that the unit rounded up, as { month, project }: month is '' for the entries as a whole, or with a time zone the
+// month 'YYYY-MM' they start in, oldest month first
+function adjustmentsOf(entries, unit, monthlyIn) {
+  const groups = new Map();
+  for (const entry of entries) {
+    const month = monthlyIn ? dateInZone(entry.start_time, monthlyIn).slice(0, 7) : '';
+    groups.set(month, [...(groups.get(month) ?? []), entry]);
+  }
+  return [...groups].sort(([a], [b]) => a.localeCompare(b)).flatMap(([month, monthEntries]) =>
+    reportAmounts(monthEntries, unit).projects.filter((p) => p.adjustmentMinutes > 0).map((project) => ({ month, project })));
+}
+
 // The one place that decides which columns an exported report has, for CSV now and other formats later.
 // Returns { headers: string[], rows: Cell[][] } where a cell is { text } or { number } (a number already formatted
 // for the language), so a format can treat them differently. Dates and times are in the browser's time zone.
@@ -28,7 +40,9 @@ const number = (value) => ({ number: value });
 // With a billable unit (minutes, see utils/billableUnit.js), each project that was rounded up gets one more row after the
 // entries with the adjustment (its hours and, with amounts, its amount), so the Hours and Amount columns add up to the billed total.
 // With amounts, the columns Rate (EUR/h) and Amount (EUR) follow the hours; the money rules are in utils/amounts.js.
-function reportRows(entries, { customerName, locale, timeZone = 'UTC', amounts = false, grouped = false, unit = 0 }) {
+// perMonth: the entries span several months (a free period), so the unit is applied for each month, like the reports of those
+// months, and an adjustment row names its month (YYYY-MM) in the Date column.
+function reportRows(entries, { customerName, locale, timeZone = 'UTC', amounts = false, grouped = false, unit = 0, perMonth = false }) {
   activateLocale(locale);
   const headers = [
     i18n._({ id: 'report.date', message: 'Date' }),
@@ -46,7 +60,8 @@ function reportRows(entries, { customerName, locale, timeZone = 'UTC', amounts =
       i18n._({ id: 'export.amount', message: 'Amount (EUR)' }),
     ] : []),
   ];
-  const { entryCents: amountCents, projects } = amounts || unit > 0 ? reportAmounts(entries, unit) : { entryCents: [], projects: [] };
+  const { entryCents: amountCents } = amounts ? reportAmounts(entries) : { entryCents: [] };
+  const adjustments = unit > 0 ? adjustmentsOf(entries, unit, perMonth && timeZone) : [];
   const rows = entries.map((entry, index) => [
     text(dateInZone(entry.start_time, timeZone)),
     ...(grouped ? [] : [
@@ -61,9 +76,9 @@ function reportRows(entries, { customerName, locale, timeZone = 'UTC', amounts =
     ...(amounts ? [number(formatDecimal(rateCentsOf(entry) / 100)), number(formatDecimal(amountCents[index] / 100))] : []),
   ]);
   // The adjustment rows have the columns of the entry rows, empty where there is no value
-  for (const project of projects.filter((p) => p.adjustmentMinutes > 0)) {
+  for (const { month, project } of adjustments) {
     rows.push([
-      ...(grouped ? [text('')] : [text(''), text(''), text('')]),
+      ...(grouped ? [text(month)] : [text(month), text(''), text('')]),
       text(customerName),
       text(project.name),
       ...(grouped ? [text('')] : []),

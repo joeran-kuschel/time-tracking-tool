@@ -233,6 +233,15 @@ errors are the same: `400` for an invalid `month` or `year`, `404` for an unknow
   (`attachment`, non-ASCII names get `filename*=UTF-8''…`). `Content-Type` is `text/csv; charset=utf-8`.
 - `500` answers `Failed to export CSV report`.
 
+### Free period and one project
+
+Besides a month, the CSV (not the PDF or the JSON report, which stay monthly and answer `400`) takes:
+
+- **`from` and `to`** (`YYYY-MM-DD`, in the `tz` time zone, `to` included) instead of `month` and `year`: the file has exactly the entries that start from midnight of `from` until the end of `to` (`dayRange` in `utils/period.js`, the same limits as the [entry search](time-entries.md)). Both are required, and they must be real dates. `400` for a month or year together with a range, for only one of the two dates, for a date that is none (`2026-02-30`, an empty or repeated one) and for `from` after `to`. A period without entries answers `404` (*No time entries found for the specified period*).
+- **`projectId`** (optional, with a month or a range): only the entries of that project. A project that does not exist, or belongs to another customer, answers `404` (*Project not found*), also when the period has entries; a value that is not a positive whole number answers `400`.
+- **File name**: `time-report-<customer>-<from>_<to>.csv` (German: `abrechnung-…`), so `time-report-Muster GmbH-2026-09-21_2026-10-02.csv`. The project does not change it.
+- **Billable unit**: a period over several months rounds each calendar month (in the time zone) on its own, like the reports of those months and like [invoices](invoices.md), so a partial month rounds its partial sum. `reportRows` gets `perMonth` for this and adds one adjustment row per project and month; its **Date** column names the month (`2026-09`). The monthly CSV is unchanged: one row per project, empty Date. Rates follow the [rate history](projects.md) of each entry's month, as in the reports.
+
 With a rounding rule the **Hours** column (and the amount columns) hold the rounded hours; the start and end times stay
 exact. The file has no note about the rule, because an extra line would break sorting and importing in spreadsheets: the
 Reports page and the PDF can name it (setting `showRoundingNote`).
@@ -274,7 +283,7 @@ row is a `draft`. The status is deleted with its customer.
 
 - Amounts are EUR only and have to be asked for with `amounts=1`; the Reports page has a checkbox for it,
   starting from the setting *Show hourly rate and amounts in reports*. The CSV has no total row.
-- The CSV covers one customer and one month; no free date range, project filter or Excel file yet.
+- The CSV covers one customer, for a month or a free period, and all or one of its projects; no Excel file yet. The PDF stays monthly.
 
 ## Code
 

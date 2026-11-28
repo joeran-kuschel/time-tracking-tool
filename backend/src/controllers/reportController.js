@@ -1,10 +1,12 @@
 const { create: contentDisposition } = require('content-disposition');
 const TimeEntry = require('../models/TimeEntry');
 const Customer = require('../models/Customer');
+const Project = require('../models/Project');
 const ReportStatus = require('../models/ReportStatus');
 const Settings = require('../models/Settings');
 const Logo = require('../models/Logo');
-const { parseMonth, parseTimeZone, monthRange } = require('../utils/period');
+const { parseMonth, parseTimeZone, monthRange, dayRange } = require('../utils/period');
+const { isDate, isId } = require('../utils/entryFilter');
 const { generateReportPDF, reportFileName } = require('../utils/pdfGenerator');
 const { reportRows } = require('../utils/reportRows');
 const { toCsv } = require('../utils/csv');
@@ -43,6 +45,22 @@ function reportPeriod(query) {
   return { ...period, timeZone, range: monthRange(period, timeZone) };
 }
 
+// The period of the CSV: a month (month and year, see reportPeriod) or a free period (from and to as YYYY-MM-DD in the browser's
+// time zone, to included, never together with a month). Returns { period } with period.from and period.to set for a free
+// period, or { error }.
+function csvPeriod(query) {
+  const { from, to } = query;
+  if (from === undefined && to === undefined) {
+    const period = reportPeriod(query);
+    return period ? { period } : { error: INVALID_PERIOD.error };
+  }
+  if (query.month !== undefined || query.year !== undefined) return { error: 'Use either month and year or from and to, not both' };
+  if (!isDate(from) || !isDate(to)) return { error: 'from and to are required as dates (YYYY-MM-DD)' };
+  if (from > to) return { error: 'from must not be after to' };
+  const timeZone = parseTimeZone(query.tz);
+  return { period: { from, to, timeZone, range: dayRange(from, to, timeZone) } };
+}
+
 // The rounding of the settings: the rule as { minutes, direction } or null for no rounding (utils/rounding.js), and
 // whether the report names the rule in a sentence (the PDF does; the Reports page reads the setting itself)
 async function roundingSettings() {
@@ -58,7 +76,7 @@ async function roundingSettings() {
 
 // The customer and the entries of a report's month, shared by the PDF and the CSV. Answers 400 or 404 itself and
 // returns null then (the same wording for both formats).
-async function loadReport(req, res) {
+async function loadReport(req, res, { freePeriod = false } = {}) {
   const amounts = parseFlag(req.query.amounts);
   if (amounts === null) {
     res.status(400).json(INVALID_AMOUNTS);
@@ -69,9 +87,15 @@ async function loadReport(req, res) {
     res.status(400).json(INVALID_GROUP);
     return null;
   }
-  const period = reportPeriod(req.query);
-  if (!period) {
-    res.status(400).json(INVALID_PERIOD);
+  // Only the CSV takes a free period and a project, see exportCsv
+  const { period, error } = freePeriod ? csvPeriod(req.query) : { period: reportPeriod(req.query) };
+  if (error || !period) {
+    res.status(400).json({ error: error ?? INVALID_PERIOD.error });
+    return null;
+  }
+  const { projectId } = freePeriod ? req.query : {};
+  if (projectId !== undefined && !isId(projectId)) {
+    res.status(400).json({ error: 'projectId must be a positive whole number' });
     return null;
   }
 
@@ -81,13 +105,17 @@ async function loadReport(req, res) {
     res.status(404).json({ error: 'Customer not found' });
     return null;
   }
+  if (projectId !== undefined && (await Project.getById(projectId))?.customer_id !== customer.id) {
+    res.status(404).json({ error: 'Project not found' });
+    return null;
+  }
 
   const [stored, { rounding, billableUnit, showRoundingNote, sender }] = await Promise.all([
-    TimeEntry.getByCustomerIdInRange(customerId, period.range, period.timeZone),
+    TimeEntry.getByCustomerIdInRange(customerId, period.range, period.timeZone, ...(projectId === undefined ? [] : [Number(projectId)])),
     roundingSettings(),
   ]);
   if (stored.length === 0) {
-    res.status(404).json({ error: 'No time entries found for the specified month' });
+    res.status(404).json({ error: `No time entries found for the specified ${period.from ? 'period' : 'month'}` });
     return null;
   }
   // The report is about one customer, so it has one rule: the customer's own, else the global one
@@ -100,7 +128,7 @@ async function loadReport(req, res) {
 // Sends a report file. contentDisposition escapes quotes and adds a UTF-8 file name for names like "Łódź".
 function sendFile(res, { body, contentType, customer, period, lang, extension, type = 'attachment' }) {
   res.contentType(contentType);
-  const fileName = reportFileName(customer.name, period.month, period.year, lang, extension);
+  const fileName = reportFileName(customer.name, period.month, period.year, lang, extension, period.from ? period : null);
   res.setHeader('Content-Disposition', contentDisposition(fileName, { type }));
   res.send(body);
 }
@@ -127,14 +155,16 @@ exports.generatePDF = async (req, res) => {
   }
 };
 
-// The same entries as the PDF, as a CSV file for spreadsheets
+// The same entries as the PDF, as a CSV file for spreadsheets. Besides a month it takes a free period (from, to) and one project
+// of the customer (projectId).
 exports.exportCsv = async (req, res) => {
   try {
-    const report = await loadReport(req, res);
+    const report = await loadReport(req, res, { freePeriod: true });
     if (!report) return;
 
     const { customer, entries, grouped, period, amounts, unit, lang } = report;
-    const table = reportRows(entries, { customerName: customer.name, locale: lang, timeZone: period.timeZone, grouped, unit, ...(amounts && { amounts }) });
+    // A free period rounds up to the billable unit for each calendar month in it, like the reports of those months
+    const table = reportRows(entries, { customerName: customer.name, locale: lang, timeZone: period.timeZone, grouped, unit, perMonth: Boolean(period.from), ...(amounts && { amounts }) });
 
     sendFile(res, { body: toCsv(table, activateLocale(lang)), contentType: 'text/csv; charset=utf-8', customer, period, lang, extension: 'csv' });
   } catch (err) {

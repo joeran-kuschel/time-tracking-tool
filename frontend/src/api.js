@@ -237,5 +237,9 @@ export const api = {
 
   // The same entries as a CSV file; its separators follow the language
   downloadCSV: (customerId, month, year, locale, amounts, group) =>
-    download(reportUrl('csv', customerId, month, year, locale, amounts, group), 'report.csv')
+    download(reportUrl('csv', customerId, month, year, locale, amounts, group), 'report.csv'),
+
+  // The CSV of a free period (from and to as YYYY-MM-DD, to included, in the browser's time zone), optionally of one project
+  downloadPeriodCSV: (customerId, from, to, locale, projectId) =>
+    download(`${API_URL}/reports/customer/${customerId}/csv?from=${from}&to=${to}&lang=${locale}&tz=${timeZone()}${projectId ? `&projectId=${projectId}` : ''}`, 'report.csv'),
 };

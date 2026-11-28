@@ -334,6 +334,13 @@ describe('reportFileName', () => {
     expect(reportFileName('Muster', 3, 2026, 'en')).toBe('time-report-Muster-2026-3.pdf');
     expect(reportFileName('Muster', 3, 2026, 'de')).toBe('abrechnung-Muster-2026-3.pdf');
   });
+
+  test('names a free period from_to instead of the month', () => {
+    const range = { from: '2026-09-21', to: '2026-10-02' };
+
+    expect(reportFileName('Muster', undefined, undefined, 'en', 'csv', range)).toBe('time-report-Muster-2026-09-21_2026-10-02.csv');
+    expect(reportFileName('Muster', undefined, undefined, 'de', 'csv', range)).toBe('abrechnung-Muster-2026-09-21_2026-10-02.csv');
+  });
 });
 
 describe('generateReportPDF with amounts', () => {
