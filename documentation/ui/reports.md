@@ -1,16 +1,30 @@
 # Reports
 
-The **Reports** page (German: **Berichte**) shows a customer's time entries of one month and downloads them as a PDF or a CSV file.
+The **Reports** page (German: **Berichte**) lists all your reports with their status, and opens the report of a customer and a month to read it and download it as a PDF or a CSV file.
+
+## All reports
+
+![The list of all reports with the customer and month filters, the hours and the status of each report](images/reports-list.png)
+
+`/reports` shows the list of all reports: one row per customer and month that has time entries, newest month first, with the **Customer**, the **Month**, the **Hours** and the **Status** (*Draft*, *Ready to send*, *Sent*; as text, never by color alone). A month without entries has no row, and a report whose status was never set is a *Draft*. The Dashboard's **Monthly reports** button opens it.
+
+- The **Hours** are the figure of the report itself: each entry rounded by the customer's rounding rule or the global one, so with a rule they are the billed hours, without one the exact time ([Reports API](../backend/reports.md#report-list)).
+- **Filters:** **Customer** (*All customers* or one) and **Month** (*All months* or one of the months that have reports). The list updates when one changes. They are in the address (`/reports?customer=3&month=2026-09`), so a reload, a bookmark or the browser's Back button keeps them; changing one replaces the history entry ([Navigation](navigation.md)). **Reset filters** appears while one is set. A customer in the address that does not exist shows *This customer does not exist (any more).*, a month that is none is *Page not found*.
+- **Open report** (its link also names the report for screen readers: *Open report: Muster GmbH, September 2026*) opens that customer and month, see below. The status is changed there, not in the list.
+- **Paging:** 50 reports at a time. The status line, a polite live region, says *25 reports*, *Showing 50 of 120 reports* or *No reports match.*; **Show more** loads the next page and moves focus to the list when it was the last. A failed load shows the error (*Reports could not be loaded.*) with **Try again**; a failed *Show more* keeps the list.
+- On a narrow screen every row is a card with its column names in front.
+
+## A report
 
 ![The Reports page with the customer and month filters, the download buttons and the report of one month](images/reports.png)
 
 ## Using it
 
-1. Select a customer. The report of the current month loads right away.
+1. **Open report** in the list, or the Dashboard, or the Time tracking page, opens the report of a customer and a month (`/reports/3/2026-09`; without a month, the current one). **Back to all reports** at the top returns to the list. If the address names a customer that does not exist, the customer select shows *Select a customer* and choosing one opens its report.
 2. Change the month with the arrow buttons (*Previous month*, *Next month*); they cross the turn of the year. Each
    change loads the report again. The month name follows the language.
 3. **Show hourly rate and amounts** (German: **Stundensatz und Beträge anzeigen**) is a checkbox in the filter row,
-   shown as soon as a customer is chosen, also for a month without entries.
+   shown with every report, also for a month without entries.
    - It starts from the setting **Show hourly rate and amounts in reports** ([Settings](settings.md)), which is **off by
      default**: the report then lists hours only. Ticking it loads the report again with the amounts (a brief
      *Loading...*; the checkbox stays in place and keeps focus) and adds them to the downloads below.
@@ -56,7 +70,7 @@ The customer and the month are in the address (`/reports/3/2026-09`, see [Naviga
 choosing a customer adds a history entry, the month arrows replace it, and a reload or a bookmark opens the same report.
 Without a month in the address, the current one opens. An address with a customer that does not exist shows *This
 customer does not exist (any more).* with a link back, and a month that is none (`/reports/3/foo`) is *Page not found*.
-The month arrows are marked disabled (`aria-disabled`) until a customer is chosen.
+The month arrows are marked disabled (`aria-disabled`) while the address names a customer that does not exist.
 
 **Open report** (a link) in the month summary on the Time tracking page opens this page with that customer. On the
 Dashboard, **Monthly reports** opens it without a customer, and **Open report** in the billing notice opens it with the

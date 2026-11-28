@@ -86,6 +86,18 @@ class TimeEntry {
       .slice(0, limit);
   }
 
+  // Start and end of every entry with its customer and the customer's rounding rule, for the list of reports; customerId
+  // (a number) or null for all customers. Lean on purpose: the list groups them by month itself (utils/reportOverview.js).
+  static async forOverview(customerId) {
+    const result = await pool.query(
+      `SELECT te.start_time, te.end_time, c.id AS customer_id, c.name AS customer_name, ${CUSTOMER_ROUNDING}
+       ${PROJECT_AND_CUSTOMER_JOINS}
+       WHERE $1::integer IS NULL OR c.id = $1::integer`,
+      [customerId]
+    );
+    return result.rows;
+  }
+
   // The entries with these ids as { id, end_time } (an unknown id is not in the answer)
   static async getStates(ids) {
     const placeholders = ids.map((_, index) => `$${index + 1}`).join(', ');

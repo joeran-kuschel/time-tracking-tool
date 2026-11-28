@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { idFromParam, pageFor, pages, periodFromParam, reportPath, trackingPath } from '@/routes'
+import { idFromParam, pageFor, pages, periodFromParam, reportListPath, reportPath, trackingPath } from '@/routes'
 
 describe('routes', () => {
   test('lists the pages with their addresses, in the order of the navigation', () => {
@@ -88,6 +88,15 @@ describe('routes', () => {
     expect(reportPath(3, 2026, 9)).toBe('/reports/3/2026-09')
     expect(reportPath(3, 2026, 12)).toBe('/reports/3/2026-12')
     expect(reportPath(3, 2026)).toBe('/reports/3')
+  })
+
+  test('reportListPath builds the address of the list with its filters', () => {
+    expect(reportListPath()).toBe('/reports')
+    expect(reportListPath({})).toBe('/reports')
+    expect(reportListPath({ customerId: 3 })).toBe('/reports?customer=3')
+    expect(reportListPath({ month: '2026-09' })).toBe('/reports?month=2026-09')
+    expect(reportListPath({ customerId: 3, month: '2026-09' })).toBe('/reports?customer=3&month=2026-09')
+    expect(reportListPath({ customerId: '', month: null })).toBe('/reports')
   })
 
   test.each([['7', 7], ['12', 12], ['0', null], ['07', null], ['-1', null], ['1.5', null], ['abc', null], ['', null], [undefined, null]])(

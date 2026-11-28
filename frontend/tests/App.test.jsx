@@ -18,6 +18,7 @@ vi.mock('@/api', async (importOriginal) => ({
     getProjects: vi.fn(),
     getCustomerTimeEntries: vi.fn(),
     getMonthlyReport: vi.fn(),
+    getReportOverview: vi.fn(),
     deleteProject: vi.fn(),
     stopTimeEntry: vi.fn(),
     createTimeEntry: vi.fn(),
@@ -67,6 +68,7 @@ beforeEach(() => {
   api.getLogo.mockRejectedValue(new ApiError(404, 'No logo stored'))
   api.getProjects.mockResolvedValue([{ id: 7, name: 'Website', hourly_rate: '80.00' }])
   api.getCustomerTimeEntries.mockResolvedValue([])
+  api.getReportOverview.mockResolvedValue({ reports: [], total: 0, months: [] })
 })
 
 describe('App', () => {
@@ -1485,6 +1487,12 @@ describe('App addresses', () => {
   test('a saved setting applies on the Reports page without a reload', async () => {
     api.getSettings.mockResolvedValue({ showAmounts: false })
     api.updateSettings.mockResolvedValue({ showAmounts: true })
+    const now = new Date()
+    api.getReportOverview.mockResolvedValue({
+      reports: [{ customerId: 1, customerName: 'Muster GmbH', year: now.getFullYear(), month: now.getMonth() + 1, minutes: 60, status: 'draft' }],
+      total: 1,
+      months: [],
+    })
     renderAt('/settings')
 
     await userEvent.click(await screen.findByRole('checkbox', { name: 'Stundensatz und Beträge in Berichten anzeigen' }))
@@ -1493,7 +1501,7 @@ describe('App addresses', () => {
     expect(api.updateSettings).toHaveBeenCalledWith({ showAmounts: true })
 
     await userEvent.click(screen.getByRole('link', { name: 'Berichte' }))
-    await userEvent.selectOptions(await screen.findByLabelText('Kunde'), 'Muster GmbH')
+    await userEvent.click(await screen.findByRole('link', { name: /Bericht öffnen/ }))
 
     expect(await screen.findByLabelText('Stundensatz und Beträge anzeigen')).toBeChecked()
     await waitFor(() => expect(api.getMonthlyReport).toHaveBeenLastCalledWith(1, new Date().getMonth() + 1, new Date().getFullYear(), true, false))

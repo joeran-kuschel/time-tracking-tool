@@ -30,6 +30,14 @@ export const trackingPath = (customerId, projectId) =>
 export const reportPath = (customerId, year, month) =>
   `/reports${customerId ? `/${customerId}${year && month ? `/${year}-${String(month).padStart(2, '0')}` : ''}` : ''}`
 
+// The list of reports at /reports, with the filters in the address: /reports?customer=3&month=2026-09 (both optional)
+export function reportListPath({ customerId, month } = {}) {
+  const params = new URLSearchParams()
+  if (customerId) params.set('customer', customerId)
+  if (month) params.set('month', month)
+  return params.size ? `/reports?${params}` : '/reports'
+}
+
 // A record id from the address: a whole number, or null when missing or not one
 export const idFromParam = (param) => (/^[1-9]\d*$/.test(param ?? '') ? Number(param) : null)
 

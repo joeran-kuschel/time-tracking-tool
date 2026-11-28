@@ -295,6 +295,20 @@ describe('api', () => {
     expect(fetch.mock.calls[0][0]).toMatch(/\/time-entries\/search\?sort=newest&limit=50&offset=0&tz=Europe%2FBerlin$/)
   })
 
+  test('asks for the list of reports with the filters, the page and the browser\'s time zone', async () => {
+    const fetch = mockFetch(200, { reports: [], total: 0, months: [] })
+    await api.getReportOverview({ customerId: 2, month: '2026-09' }, { limit: 50, offset: 100 })
+
+    expect(fetch.mock.calls[0][0]).toMatch(/\/reports\/overview\?customerId=2&month=2026-09&limit=50&offset=100&tz=Europe%2FBerlin$/)
+  })
+
+  test('leaves the filters of the list of reports out when they are empty, but keeps an offset of 0', async () => {
+    const fetch = mockFetch(200, {})
+    await api.getReportOverview({ customerId: null, month: '' }, { limit: 50, offset: 0 })
+
+    expect(fetch.mock.calls[0][0]).toMatch(/\/reports\/overview\?limit=50&offset=0&tz=Europe%2FBerlin$/)
+  })
+
   test('asks for the dashboard of a range and month', async () => {
     const fetch = mockFetch(200, {})
     await api.getDashboard('2026-08-31T22:00:00.000Z', '2026-09-30T22:00:00.000Z', 9, 2026)

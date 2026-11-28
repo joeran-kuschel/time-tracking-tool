@@ -486,3 +486,45 @@ describe('TimeEntry.resume', () => {
     expect((await TimeEntry.getById(finished.id)).end_time).not.toBeNull();
   });
 });
+
+describe('TimeEntry.forOverview', () => {
+  let alpha;
+  let beta;
+
+  async function customer(name, rounding = [null, null]) {
+    const id = (await mockPool.query('INSERT INTO customers (name, rounding_minutes, rounding_direction) VALUES ($1, $2, $3) RETURNING id', [name, ...rounding])).rows[0].id;
+    const project = (await mockPool.query("INSERT INTO projects (customer_id, name) VALUES ($1, 'Projekt') RETURNING id", [id])).rows[0].id;
+    return { id, project };
+  }
+
+  beforeEach(async () => {
+    mockPool = createTestPool();
+    alpha = await customer('Alpha', [30, 'nearest']);
+    beta = await customer('Beta');
+    await TimeEntry.create(alpha.project, '2026-09-21T08:00:00Z', '2026-09-21T09:00:00Z');
+    await TimeEntry.create(beta.project, '2026-09-22T08:00:00Z', null);
+  });
+
+  test('gives the times, the customer and the rounding rule of the customer of every entry, running ones too', async () => {
+    const rows = await TimeEntry.forOverview(null);
+
+    expect(rows).toHaveLength(2);
+    const a = rows.find((r) => r.customer_id === alpha.id);
+    expect(a).toMatchObject({ customer_name: 'Alpha', customer_rounding_minutes: 30, customer_rounding_direction: 'nearest' });
+    expect(new Date(a.start_time).toISOString()).toBe('2026-09-21T08:00:00.000Z');
+    expect(rows.find((r) => r.customer_id === beta.id)).toMatchObject({ end_time: null, customer_rounding_minutes: null });
+  });
+
+  test('only gives the entries of the customer asked for', async () => {
+    const rows = await TimeEntry.forOverview(beta.id);
+
+    expect(rows.map((r) => r.customer_name)).toEqual(['Beta']);
+  });
+
+  test('gives nothing for an unknown customer and for a customer without entries', async () => {
+    const empty = await customer('Leer');
+
+    expect(await TimeEntry.forOverview(9999)).toEqual([]);
+    expect(await TimeEntry.forOverview(empty.id)).toEqual([]);
+  });
+});

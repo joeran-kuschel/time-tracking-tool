@@ -62,6 +62,25 @@ describe('ReportStatus', () => {
     ]);
   });
 
+  test('lists every stored status and nothing for a month without one', async () => {
+    const first = await customerWithEntry('Muster GmbH');
+    const second = await customerWithEntry('Anders AG');
+    await ReportStatus.set(first, 2026, 8, 'sent');
+    await ReportStatus.set(second, 2026, 9, 'ready');
+
+    const rows = await ReportStatus.list();
+
+    expect(rows).toHaveLength(2);
+    expect(rows).toEqual(expect.arrayContaining([
+      { customer_id: first, year: 2026, month: 8, status: 'sent' },
+      { customer_id: second, year: 2026, month: 9, status: 'ready' },
+    ]));
+  });
+
+  test('lists nothing when no status is stored', async () => {
+    expect(await ReportStatus.list()).toEqual([]);
+  });
+
   test('is deleted with its customer', async () => {
     const id = await customerWithEntry('Muster GmbH');
     await ReportStatus.set(id, 2026, 8, 'sent');

@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { useNavigate, useParams } from 'react-router'
+import { Link, useNavigate, useParams } from 'react-router'
 import { ArrowDownTrayIcon, ChevronLeftIcon, ChevronRightIcon } from '@heroicons/react/24/outline'
 import { msg } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
@@ -13,10 +13,11 @@ import { entryMinutes, formatAmount, formatRate } from '../format'
 import Duration from '../components/Duration'
 import EntryText from '../components/EntryText'
 import { forgetStoredShowAmounts } from '../reportOptions'
-import { idFromParam, periodFromParam, reportPath } from '../routes'
+import { idFromParam, periodFromParam, reportListPath, reportPath } from '../routes'
 import { roundingNote } from '../rounding'
 import { languageName } from '../reportLanguage'
 import NotFound from './NotFound'
+import ReportList from './ReportList'
 import { ui } from '../ui'
 
 const cell = 'px-3 py-3 border-b border-line-soft'
@@ -48,11 +49,11 @@ const currentPeriod = () => {
   return { year: today.getFullYear(), month: today.getMonth() + 1 }
 }
 
-// A customer's month: the report loads as soon as customer or month change. Both are in the address
+// A customer's month (see Reports below): the report loads as soon as customer or month change. Both are in the address
 // (/reports/:customerId/:yearMonth, e.g. /reports/3/2026-09); without a month, the current one opens.
 // settings is useSettings() of App: its showAmounts is where the amounts checkbox starts. A change of the checkbox
 // counts for this visit of the page only; it never changes the setting.
-function Reports({ customers, settings }) {
+function ReportView({ customers, settings }) {
   const params = useParams()
   const navigate = useNavigate()
   const requestedCustomerId = idFromParam(params.customerId)
@@ -172,6 +173,11 @@ function Reports({ customers, settings }) {
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 p-4 sm:px-8 sm:py-9">
       <h1 className="sr-only"><Trans>Reports</Trans></h1>
 
+      <Link to={reportListPath()} className="inline-flex min-h-[2.75rem] items-center gap-1 self-start text-sm font-medium text-accent underline underline-offset-2 hover:text-accent-dark">
+        <ChevronLeftIcon aria-hidden="true" className="h-4 w-4" />
+        <Trans>Back to all reports</Trans>
+      </Link>
+
       <div className="flex flex-wrap items-end gap-4">
         <div>
           <label htmlFor={customerFieldId} className={ui.label}><Trans>Customer</Trans></label>
@@ -181,7 +187,7 @@ function Reports({ customers, settings }) {
             onChange={(e) => openCustomer(e.target.value ? Number(e.target.value) : null)}
             className={`${ui.select} w-72 max-w-full`}
           >
-            <option value="">{t`Select a customer`}</option>
+            {customerMissing && <option value="">{t`Select a customer`}</option>}
             {customers.map((c) => (
               <option key={c.id} value={c.id}>{c.name}</option>
             ))}
@@ -265,7 +271,6 @@ function Reports({ customers, settings }) {
           linkText={t`Back to Reports`}
         />
       )}
-      {!customerId && !customerMissing && <p className="text-muted"><Trans>Select a customer to see the report.</Trans></p>}
       {(loading || (customerId && !settingsReady)) && <p className="text-muted"><Trans>Loading...</Trans></p>}
 
       {report && (
@@ -366,6 +371,11 @@ function Reports({ customers, settings }) {
       )}
     </div>
   )
+}
+
+// /reports lists all reports (ReportList), /reports/:customerId/:yearMonth is one of them
+function Reports(props) {
+  return useParams().customerId ? <ReportView {...props} /> : <ReportList customers={props.customers} />
 }
 
 export default Reports
