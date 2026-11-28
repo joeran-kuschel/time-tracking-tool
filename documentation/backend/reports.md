@@ -12,6 +12,7 @@ All paths are under `/api/reports`.
 | `GET` | `/customer/:customerId/pdf?month=M&year=YYYY&lang=de\|en&tz=Europe/Berlin&amounts=1` | The report as a PDF download; with `&inline=1` the browser shows it instead (the Dashboard's **Preview PDF**) |
 | `GET` | `/customer/:customerId/csv?month=M&year=YYYY&lang=de\|en&tz=Europe/Berlin&amounts=1` | The same entries as a CSV download, see below |
 | `PUT` | `/customer/:customerId/status` | Sets the report status, see below |
+| `GET` | `/overview?customerId=&month=YYYY-MM&tz=Europe/Berlin&limit=&offset=` | The list of all reports, see [Report list](#report-list) |
 
 `month` (1–12) and `year` are required; a missing or invalid value answers `400` (`month=abc`, `month=13`).
 `amounts` is optional, see [Amounts](#amounts). `group=task` is optional too, see [Sum per day and task](#sum-per-day-and-task); any other value answers `400` (*group must be task*). All three report endpoints take it.
@@ -210,6 +211,27 @@ errors are the same: `400` for an invalid `month` or `year`, `404` for an unknow
 With a rounding rule the **Hours** column (and the amount columns) hold the rounded hours; the start and end times stay
 exact. The file has no note about the rule, because an extra line would break sorting and importing in spreadsheets: the
 Reports page and the PDF can name it (setting `showRoundingNote`).
+
+## Report list
+
+`GET /api/reports/overview` lists every report, that is every customer and month that has time entries, for the list on the Reports page ([Reports](../ui/reports.md#all-reports)). All parameters are optional: `customerId` and `month` (`YYYY-MM`) filter, `tz` is the browser's time zone (an unknown one falls back to UTC, see [Time zone](#time-zone)), and `limit` (1–200, default 50) and `offset` (default 0) page the list like the entry search. A bad value answers `400`; a customer that does not exist gives an empty list.
+
+```json
+{
+  "reports": [{ "customerId": 3, "customerName": "Muster GmbH", "year": 2026, "month": 9, "minutes": 160, "status": "sent" }],
+  "total": 25,
+  "months": ["2026-10", "2026-09"],
+  "limit": 50,
+  "offset": 0
+}
+```
+
+- The reports are newest month first, by customer name within a month. A report belongs to the month its entries start in, in the user's time zone, like `monthRange`.
+- `minutes` is the hours of the report as the report counts them: each entry rounded by its customer's rounding rule, else the global one, then added in whole minutes (`reportMinutes`). It equals `totalHours` of the report of the same customer and month (a test compares them). A running entry counts 0. The "sum per day and task" option of the report is not applied here.
+- `status` is the stored report status, `draft` when none is stored.
+- `months` lists the months that have reports (of the filtered customer), newest first, for the month filter; the `month` filter does not narrow it.
+- `total` counts the reports that match the filters, not only the page.
+- The entries are loaded with one lean query (`TimeEntry.forOverview`) and grouped in `utils/reportOverview.js`, because the rounding is per entry. Paging happens after the grouping, so every page request loads and groups all entries (cheap for one freelancer's data; grouping in SQL would be the next step if it ever grows).
 
 ## Report status
 

@@ -178,6 +178,16 @@ export const api = {
   getMonthlyReport: (customerId, month, year, amounts, group) =>
     request(`/reports/customer/${customerId}?month=${month}&year=${year}&tz=${timeZone()}${amountsParam(amounts)}${groupParam(group)}`),
 
+  // The list of all reports, one page at a time: { reports: [{ customerId, customerName, year, month, minutes, status }],
+  // total, months ('2026-09' for each month that has reports, for the month filter) }. filters: customerId and month
+  // ('2026-09'), both optional.
+  getReportOverview: (filters, { limit, offset }) => {
+    const params = Object.entries({ ...filters, limit, offset })
+      .filter(([, value]) => value !== undefined && value !== null && value !== '')
+      .map(([name, value]) => `${name}=${encodeURIComponent(value)}`)
+    return request(`/reports/overview?${[...params, `tz=${timeZone()}`].join('&')}`)
+  },
+
   // status: 'draft', 'ready' or 'sent'
   setReportStatus: (customerId, month, year, status) =>
     request(`/reports/customer/${customerId}/status`, { method: 'PUT', body: { month, year, status } }),

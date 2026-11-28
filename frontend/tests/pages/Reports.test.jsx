@@ -10,7 +10,7 @@ import { useSettings } from '@/hooks/useSettings'
 
 vi.mock('@/api', async (importOriginal) => ({
   ...(await importOriginal()),
-  api: { getMonthlyReport: vi.fn(), downloadPDF: vi.fn(), downloadCSV: vi.fn(), setReportStatus: vi.fn(), getSettings: vi.fn() },
+  api: { getReportOverview: vi.fn(), getMonthlyReport: vi.fn(), downloadPDF: vi.fn(), downloadCSV: vi.fn(), setReportStatus: vi.fn(), getSettings: vi.fn() },
 }))
 
 const customers = [{ id: 1, name: 'Muster GmbH' }, { id: 2, name: 'Neu AG' }]
@@ -76,16 +76,24 @@ afterEach(() => {
 })
 
 describe('Reports', () => {
-  test('asks for a customer first', () => {
+  test('shows the list of reports, not a report, at /reports', async () => {
+    api.getReportOverview.mockResolvedValue({ reports: [], total: 0, months: [] })
     renderReports()
 
-    expect(screen.getByText('Wähle einen Kunden, um den Bericht zu sehen.')).toBeInTheDocument()
+    expect(await screen.findByText('Keine Berichte gefunden.')).toBeInTheDocument()
     expect(api.getMonthlyReport).not.toHaveBeenCalled()
+  })
+
+  test('links back to the list of all reports', async () => {
+    api.getMonthlyReport.mockResolvedValue(report)
+    renderReports('/reports/1')
+
+    expect(await screen.findByRole('link', { name: 'Zurück zu allen Berichten' })).toHaveAttribute('href', '/reports')
   })
 
   test('loads the report of the current month as soon as a customer is selected', async () => {
     api.getMonthlyReport.mockResolvedValue(report)
-    renderReports()
+    renderReports('/reports/99')
 
     await selectCustomer('Muster GmbH')
 
@@ -113,7 +121,7 @@ describe('Reports', () => {
   describe('address', () => {
     test('puts the chosen customer into the address and keeps the month', async () => {
       api.getMonthlyReport.mockResolvedValue(report)
-      renderReports()
+      renderReports('/reports/99')
 
       await selectCustomer('Neu AG')
 
@@ -141,18 +149,18 @@ describe('Reports', () => {
     })
 
     test('has no month to step through before a customer is chosen', () => {
-      renderReports()
+      renderReports('/reports/99')
 
       expect(screen.getByRole('button', { name: 'Vorheriger Monat' })).toHaveAttribute('aria-disabled', 'true')
       expect(screen.getByRole('button', { name: 'Nächster Monat' })).toHaveAttribute('aria-disabled', 'true')
     })
 
     test('the month arrows do nothing before a customer is chosen', async () => {
-      renderReports()
+      renderReports('/reports/99')
 
       await userEvent.click(screen.getByRole('button', { name: 'Nächster Monat' }))
 
-      expect(path()).toBe('/reports')
+      expect(path()).toBe('/reports/99')
     })
 
     test('the month arrows stop at the years an address can name', async () => {
@@ -338,7 +346,7 @@ describe('Reports', () => {
 
   test('shows an error when the report fails to load', async () => {
     api.getMonthlyReport.mockRejectedValue(new ApiError(500, 'boom'))
-    renderReports()
+    renderReports('/reports/99')
 
     await selectCustomer('Muster GmbH')
 
@@ -504,7 +512,7 @@ describe('Reports', () => {
 
     test('is a native checkbox that is off by default and only shown once a customer is chosen', async () => {
       api.getMonthlyReport.mockImplementation(answer)
-      renderReports()
+      renderReports('/reports/99')
       expect(screen.queryByLabelText(optionLabel)).not.toBeInTheDocument()
 
       await selectCustomer('Muster GmbH')

@@ -67,6 +67,10 @@ msgstr "{lastMonthName}: {sent} of {total} reports sent."
 msgid "{sent} of {total}"
 msgstr "{sent} of {total}"
 
+#: src/pages/ReportList.jsx:169
+msgid "{total, plural, one {# report} other {# reports}}"
+msgstr "{total, plural, one {# report} other {# reports}}"
+
 #: src/components/dashboard/HoursChart.jsx:93
 msgid "{total} this month"
 msgstr "{total} this month"
@@ -114,6 +118,7 @@ msgstr "A timer is running for one of the entries. Stop it first."
 #: src/components/EntriesList.jsx:117
 #: src/components/EntryResults.jsx:81
 #: src/components/invoices/InvoiceList.jsx:42
+#: src/pages/ReportList.jsx:181
 msgid "Actions"
 msgstr "Actions"
 
@@ -147,21 +152,30 @@ msgid "Adds a sentence such as \"Hours rounded up to quarter hours.\" to the Rep
 msgstr "Adds a sentence such as \"Hours rounded up to quarter hours.\" to the Reports page and the PDF."
 
 #: src/components/EntryFilters.jsx:144
+#: src/pages/ReportList.jsx:123
 msgid "All customers"
 msgstr "All customers"
+
+#: src/pages/ReportList.jsx:135
+msgid "All months"
+msgstr "All months"
 
 #: src/components/EntryFilters.jsx:158
 #: src/pages/TimeTracking.jsx:293
 msgid "All projects"
 msgstr "All projects"
 
+#: src/pages/ReportList.jsx:154
+msgid "All reports"
+msgstr "All reports"
+
 #: src/components/dashboard/BillingTable.jsx:53
 #: src/components/invoices/InvoicePreview.jsx:66
-#: src/pages/Reports.jsx:330
+#: src/pages/Reports.jsx:335
 msgid "Amount"
 msgstr "Amount"
 
-#: src/pages/Reports.jsx:300
+#: src/pages/Reports.jsx:305
 msgid "Amount (net)"
 msgstr "Amount (net)"
 
@@ -177,7 +191,12 @@ msgstr "Any time"
 msgid "Apply"
 msgstr "Apply"
 
-#: src/pages/Reports.jsx:265
+#: src/pages/Reports.jsx:178
+msgid "Back to all reports"
+msgstr "Back to all reports"
+
+#: src/pages/ReportList.jsx:150
+#: src/pages/Reports.jsx:271
 msgid "Back to Reports"
 msgstr "Back to Reports"
 
@@ -281,7 +300,7 @@ msgstr "Create invoice {number} for {customerName} over {total}? The number is u
 msgid "Created invoices"
 msgstr "Created invoices"
 
-#: src/pages/Reports.jsx:134
+#: src/pages/Reports.jsx:135
 msgid "CSV could not be downloaded."
 msgstr "CSV could not be downloaded."
 
@@ -294,7 +313,9 @@ msgstr "Custom"
 #: src/components/EntryResults.jsx:49
 #: src/components/invoices/InvoiceList.jsx:39
 #: src/pages/Invoices.jsx:205
-#: src/pages/Reports.jsx:177
+#: src/pages/ReportList.jsx:108
+#: src/pages/ReportList.jsx:116
+#: src/pages/Reports.jsx:183
 msgid "Customer"
 msgstr "Customer"
 
@@ -344,7 +365,7 @@ msgstr "Dashboard could not be loaded."
 #: src/components/EntryForm.jsx:40
 #: src/components/EntryResults.jsx:49
 #: src/components/invoices/InvoiceList.jsx:38
-#: src/pages/Reports.jsx:326
+#: src/pages/Reports.jsx:331
 msgid "Date"
 msgstr "Date"
 
@@ -393,7 +414,7 @@ msgstr "Delete the entry from {start}"
 msgid "Delete the entry from {start}?"
 msgstr "Delete the entry from {start}?"
 
-#: src/pages/Reports.jsx:328
+#: src/pages/Reports.jsx:333
 msgid "Description"
 msgstr "Description"
 
@@ -414,11 +435,11 @@ msgstr "Direction"
 msgid "Download"
 msgstr "Download"
 
-#: src/pages/Reports.jsx:233
+#: src/pages/Reports.jsx:239
 msgid "Download CSV"
 msgstr "Download CSV"
 
-#: src/pages/Reports.jsx:237
+#: src/pages/Reports.jsx:243
 msgid "Download PDF"
 msgstr "Download PDF"
 
@@ -567,7 +588,8 @@ msgstr "Hourly rate (€)"
 #: src/components/EntriesList.jsx:115
 #: src/components/EntryResults.jsx:49
 #: src/components/invoices/InvoicePreview.jsx:64
-#: src/pages/Reports.jsx:329
+#: src/pages/ReportList.jsx:108
+#: src/pages/Reports.jsx:334
 msgid "Hours"
 msgstr "Hours"
 
@@ -713,7 +735,8 @@ msgstr "Like the system"
 #: src/components/invoices/InvoiceList.jsx:29
 #: src/pages/Dashboard.jsx:78
 #: src/pages/Invoices.jsx:233
-#: src/pages/Reports.jsx:269
+#: src/pages/ReportList.jsx:163
+#: src/pages/Reports.jsx:274
 #: src/pages/Settings.jsx:140
 #: src/pages/Settings.jsx:146
 msgid "Loading..."
@@ -761,11 +784,13 @@ msgstr "Manual entry"
 msgid "Monday"
 msgstr "Monday"
 
-#: src/pages/Reports.jsx:192
+#: src/pages/ReportList.jsx:108
+#: src/pages/ReportList.jsx:128
+#: src/pages/Reports.jsx:198
 msgid "Month"
 msgstr "Month"
 
-#: src/pages/Reports.jsx:275
+#: src/pages/Reports.jsx:280
 msgid "Monthly report"
 msgstr "Monthly report"
 
@@ -812,7 +837,7 @@ msgstr "Newest first"
 msgid "Next invoice number"
 msgstr "Next invoice number"
 
-#: src/pages/Reports.jsx:198
+#: src/pages/Reports.jsx:204
 msgid "Next month"
 msgstr "Next month"
 
@@ -821,7 +846,7 @@ msgstr "Next month"
 msgid "No description"
 msgstr "No description"
 
-#: src/pages/Reports.jsx:363
+#: src/pages/Reports.jsx:368
 msgid "No entries for this period"
 msgstr "No entries for this period"
 
@@ -848,6 +873,10 @@ msgstr "No filters active"
 #: src/components/invoices/InvoiceList.jsx:30
 msgid "No invoices yet."
 msgstr "No invoices yet."
+
+#: src/pages/ReportList.jsx:166
+msgid "No reports match."
+msgstr "No reports match."
 
 #: src/customerRounding.js:24
 #: src/settingsGroups.js:63
@@ -891,6 +920,7 @@ msgstr "Open PDF of invoice {number} in a new tab"
 
 #: src/components/dashboard/BillingTable.jsx:116
 #: src/components/MonthSummary.jsx:32
+#: src/pages/ReportList.jsx:195
 msgid "Open report"
 msgstr "Open report"
 
@@ -912,7 +942,7 @@ msgstr "Page not found"
 msgid "Password"
 msgstr "Password"
 
-#: src/pages/Reports.jsx:132
+#: src/pages/Reports.jsx:133
 msgid "PDF could not be downloaded."
 msgstr "PDF could not be downloaded."
 
@@ -949,7 +979,7 @@ msgstr "Preview PDF"
 msgid "Preview PDF for {customerName} (opens in a new tab)"
 msgstr "Preview PDF for {customerName} (opens in a new tab)"
 
-#: src/pages/Reports.jsx:194
+#: src/pages/Reports.jsx:200
 msgid "Previous month"
 msgstr "Previous month"
 
@@ -957,7 +987,7 @@ msgstr "Previous month"
 #: src/components/EntryForm.jsx:39
 #: src/components/EntryResults.jsx:49
 #: src/components/invoices/InvoicePreview.jsx:63
-#: src/pages/Reports.jsx:327
+#: src/pages/Reports.jsx:332
 msgid "Project"
 msgstr "Project"
 
@@ -978,7 +1008,7 @@ msgid "Project: {projectName}"
 msgstr "Project: {projectName}"
 
 #: src/components/dashboard/BillingTable.jsx:50
-#: src/pages/Reports.jsx:305
+#: src/pages/Reports.jsx:310
 #: src/pages/TimeTracking.jsx:290
 msgid "Projects"
 msgstr "Projects"
@@ -1029,11 +1059,11 @@ msgstr "Remove logo"
 msgid "Report"
 msgstr "Report"
 
-#: src/pages/Reports.jsx:277
+#: src/pages/Reports.jsx:282
 msgid "Report {reportCustomer} – {reportPeriod}"
 msgstr "Report {reportCustomer} – {reportPeriod}"
 
-#: src/pages/Reports.jsx:103
+#: src/pages/Reports.jsx:104
 msgid "Report could not be loaded."
 msgstr "Report could not be loaded."
 
@@ -1041,20 +1071,26 @@ msgstr "Report could not be loaded."
 msgid "Report language"
 msgstr "Report language"
 
-#: src/pages/Reports.jsx:141
+#: src/pages/Reports.jsx:142
 msgid "Report status could not be saved."
 msgstr "Report status could not be saved."
 
-#: src/pages/Reports.jsx:173
+#: src/pages/ReportList.jsx:112
+#: src/pages/Reports.jsx:174
 #: src/routes.js:12
 msgid "Reports"
 msgstr "Reports"
+
+#: src/pages/ReportList.jsx:58
+msgid "Reports could not be loaded."
+msgstr "Reports could not be loaded."
 
 #: src/components/dashboard/KeyFigures.jsx:39
 msgid "Reports sent for {lastMonthName}"
 msgstr "Reports sent for {lastMonthName}"
 
 #: src/components/EntryFilters.jsx:116
+#: src/pages/ReportList.jsx:144
 msgid "Reset filters"
 msgstr "Reset filters"
 
@@ -1146,7 +1182,7 @@ msgid "Select"
 msgstr "Select"
 
 #: src/pages/Invoices.jsx:207
-#: src/pages/Reports.jsx:184
+#: src/pages/Reports.jsx:190
 #: src/pages/TimeTracking.jsx:423
 msgid "Select a customer"
 msgstr "Select a customer"
@@ -1154,10 +1190,6 @@ msgstr "Select a customer"
 #: src/pages/Invoices.jsx:232
 msgid "Select a customer to prepare an invoice."
 msgstr "Select a customer to prepare an invoice."
-
-#: src/pages/Reports.jsx:268
-msgid "Select a customer to see the report."
-msgstr "Select a customer to see the report."
 
 #: src/components/Timer.jsx:109
 msgid "Select a project to start the timer."
@@ -1214,7 +1246,7 @@ msgstr "Settings saved."
 msgid "Show all projects"
 msgstr "Show all projects"
 
-#: src/pages/Reports.jsx:212
+#: src/pages/Reports.jsx:218
 msgid "Show hourly rate and amounts"
 msgstr "Show hourly rate and amounts"
 
@@ -1223,12 +1255,17 @@ msgid "Show hourly rate and amounts in reports"
 msgstr "Show hourly rate and amounts in reports"
 
 #: src/components/EntryResults.jsx:132
+#: src/pages/ReportList.jsx:210
 msgid "Show more"
 msgstr "Show more"
 
 #: src/components/EntryResults.jsx:134
 msgid "Showing {shown} of {total}"
 msgstr "Showing {shown} of {total}"
+
+#: src/pages/ReportList.jsx:168
+msgid "Showing {shown} of {total} reports"
+msgstr "Showing {shown} of {total} reports"
 
 #: src/settingsGroups.js:162
 msgid "Small business, no VAT (§19 UStG)"
@@ -1255,11 +1292,15 @@ msgstr "Sort: {sortName}"
 msgid "Start"
 msgstr "Start"
 
+#: src/pages/ReportList.jsx:108
+msgid "Status"
+msgstr "Status"
+
 #: src/components/StatusChoice.jsx:22
 msgid "Status of this report"
 msgstr "Status of this report"
 
-#: src/pages/Reports.jsx:285
+#: src/pages/Reports.jsx:290
 msgid "Status saved: {savedLabel}."
 msgstr "Status saved: {savedLabel}."
 
@@ -1277,7 +1318,7 @@ msgstr "Stop <0>timer</0>"
 msgid "Stop the running timer first."
 msgstr "Stop the running timer first."
 
-#: src/pages/Reports.jsx:225
+#: src/pages/Reports.jsx:231
 msgid "Sum hours per day and task"
 msgstr "Sum hours per day and task"
 
@@ -1404,12 +1445,12 @@ msgid "The pattern needs exactly one counter, for example {counter}."
 msgstr "The pattern needs exactly one counter, for example {counter}."
 
 #. placeholder {0}: languageName(i18n, ownLanguage)
-#: src/pages/Reports.jsx:168
+#: src/pages/Reports.jsx:169
 msgid "The PDF and CSV are in {0} (the report language of this customer)."
 msgstr "The PDF and CSV are in {0} (the report language of this customer)."
 
 #. placeholder {0}: languageName(i18n, i18n.locale)
-#: src/pages/Reports.jsx:169
+#: src/pages/Reports.jsx:170
 msgid "The PDF and CSV are in the language of the app ({0})."
 msgstr "The PDF and CSV are in the language of the app ({0})."
 
@@ -1457,7 +1498,8 @@ msgstr "There is no page at this address."
 msgid "These settings are used by invoices, which can be created in a later version. Nothing else changes."
 msgstr "These settings are used by invoices, which can be created in a later version. Nothing else changes."
 
-#: src/pages/Reports.jsx:263
+#: src/pages/ReportList.jsx:150
+#: src/pages/Reports.jsx:269
 #: src/pages/TimeTracking.jsx:418
 msgid "This customer does not exist (any more)."
 msgstr "This customer does not exist (any more)."
@@ -1555,7 +1597,7 @@ msgstr "Too many failed attempts. Try again in a few minutes."
 
 #: src/components/dashboard/BillingTable.jsx:90
 #: src/components/invoices/InvoiceList.jsx:41
-#: src/pages/Reports.jsx:352
+#: src/pages/Reports.jsx:357
 msgid "Total"
 msgstr "Total"
 
@@ -1563,7 +1605,7 @@ msgstr "Total"
 msgid "Total amount"
 msgstr "Total amount"
 
-#: src/pages/Reports.jsx:295
+#: src/pages/Reports.jsx:300
 msgid "Total hours"
 msgstr "Total hours"
 
@@ -1580,7 +1622,8 @@ msgstr "Tracked"
 #: src/components/AuthGate.jsx:66
 #: src/components/invoices/InvoiceList.jsx:25
 #: src/pages/Dashboard.jsx:75
-#: src/pages/Reports.jsx:254
+#: src/pages/ReportList.jsx:159
+#: src/pages/Reports.jsx:260
 #: src/pages/Settings.jsx:142
 msgid "Try again"
 msgstr "Try again"

@@ -13,6 +13,8 @@ const { reportAmounts, decimal, CURRENCY } = require('../utils/amounts');
 const { minutesToHours, reportMinutes } = require('../utils/hours');
 const { roundingRuleOf, ruleOfCustomer, withBilledHours } = require('../utils/rounding');
 const { groupByTask } = require('../utils/tasks');
+const { parsePaging, INVALID_PAGING } = require('../utils/paging');
+const { parseOverviewFilter, reportsOf, monthsOf } = require('../utils/reportOverview');
 
 const INVALID_PERIOD = { error: 'month (1-12) and year are required' };
 const INVALID_AMOUNTS = { error: 'amounts must be 0 or 1' };
@@ -220,5 +222,39 @@ exports.setStatus = async (req, res) => {
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: 'Failed to save the report status' });
+  }
+};
+
+// The list of all reports (one per customer and month with entries), newest month first, one page at a time. Filters:
+// customerId and month (YYYY-MM); the months that have reports (for the month filter, ignoring the month filter itself)
+// come with it. See utils/reportOverview.js.
+exports.getOverview = async (req, res) => {
+  const { filter, error } = parseOverviewFilter(req.query);
+  const paging = parsePaging(req.query);
+  if (error || !paging) {
+    return res.status(400).json({ error: error || INVALID_PAGING });
+  }
+
+  try {
+    const [entries, statuses, { rounding }] = await Promise.all([
+      TimeEntry.forOverview(filter.customerId),
+      ReportStatus.list(),
+      roundingSettings(),
+    ]);
+    const reports = reportsOf(entries, rounding, filter.timeZone);
+    const shown = filter.period ? reports.filter((r) => r.year === filter.period.year && r.month === filter.period.month) : reports;
+    const statusOf = new Map(statuses.map((s) => [`${s.customer_id}-${s.year}-${s.month}`, s.status]));
+    const { limit, offset } = paging;
+
+    res.json({
+      reports: shown.slice(offset, offset + limit).map((r) => ({ ...r, status: statusOf.get(`${r.customerId}-${r.year}-${r.month}`) ?? 'draft' })),
+      total: shown.length,
+      months: monthsOf(reports),
+      limit,
+      offset,
+    });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Failed to fetch the reports' });
   }
 };

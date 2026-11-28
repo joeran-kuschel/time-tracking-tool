@@ -12,7 +12,7 @@ visited pages, and a page can be bookmarked or opened in a new tab.
 | `/time-tracking/:customerId` | Time tracking with the customer selected, e.g. `/time-tracking/3` |
 | `/time-tracking/:customerId/:projectId` | the customer and one of its projects, e.g. `/time-tracking/3/7` |
 | `/entries` | Entries |
-| `/reports` | Reports, no customer selected |
+| `/reports` | Reports: the list of all reports; its filters are search parameters, e.g. `/reports?customer=3&month=2026-09` |
 | `/reports/:customerId` | Reports of the customer for the current month |
 | `/reports/:customerId/:yearMonth` | the report of a month, e.g. `/reports/3/2026-09` |
 | `/invoices` | Invoices (the customer and the period are not part of the address) |
@@ -30,9 +30,9 @@ else or "open in new tab" keeps them.
   Back button returns to what was open before. Choosing the selected project again goes back to the customer. Clicking what is already open adds
   nothing. With a timer running for a customer, choosing that customer in the sidebar selects the timer's project too;
   a link or an address to the customer alone (`/time-tracking/3`) shows it without a project.
+- **Filtering the list of reports** (`/reports?customer=3&month=2026-09`) replaces the current history entry, so Back does not walk through every filter change; *Open report* adds one, so Back returns to the list with its filters. A customer that does not exist (`/reports?customer=99`) shows the alert with *Back to Reports*, and a month that is none (`/reports?month=foo`) is *Page not found*.
 - **Stepping through the months** on Reports replaces the current history entry, so Back does not walk through every
-  month. The arrows are marked `aria-disabled` and do nothing until a customer is chosen, because an address without a
-  customer has no month; they stop at the years 1000 and 9999, the only years an address can name.
+  month. The arrows are marked `aria-disabled` and do nothing for an address whose customer does not exist, because it has no month; they stop at the years 1000 and 9999, the only years an address can name.
   Changing the customer keeps the month.
 - **Links:** the places that open another page with a selection are real links, no buttons: the Dashboard (*Monthly
   reports*, the customer rows, *View all*, the recent entries, the customer names in the billing table, *Open report*

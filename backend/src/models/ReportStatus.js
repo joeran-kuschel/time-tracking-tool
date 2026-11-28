@@ -23,6 +23,12 @@ class ReportStatus {
     return result.rows[0];
   }
 
+  // The stored status of every report, as rows { customer_id, year, month, status }; months without a row are drafts
+  static async list() {
+    const result = await pool.query('SELECT customer_id, year, month, status FROM report_status');
+    return result.rows;
+  }
+
   // Every customer with time entries in the month, with the status of its report, ordered by name.
   // range: the month as { from, to } in the user's time zone (monthRange in utils/period.js)
   static async forMonth(year, month, { from, to }) {
