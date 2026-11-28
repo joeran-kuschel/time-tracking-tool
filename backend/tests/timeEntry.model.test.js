@@ -178,6 +178,17 @@ describe('TimeEntry.getByCustomerIdInRange', () => {
     expect(entries.map((e) => e.description)).toEqual(['letzte Sekunde', '00:30 am 1. Oktober']);
     expect(entries[0]).toMatchObject({ project_name: 'Projekt', customer_name: 'Kunde' });
   });
+
+  test('with a project id, returns only the entries of that project', async () => {
+    const other = (await mockPool.query("INSERT INTO projects (customer_id, name) VALUES (1, 'Zweites') RETURNING id")).rows[0].id;
+    await TimeEntry.create(projectId, '2026-10-02T08:00:00Z', '2026-10-02T09:00:00Z', 'erstes');
+    await TimeEntry.create(other, '2026-10-03T08:00:00Z', '2026-10-03T09:00:00Z', 'zweites');
+    const range = { from: '2026-10-01T00:00:00.000Z', to: '2026-11-01T00:00:00.000Z' };
+
+    expect((await TimeEntry.getByCustomerIdInRange(1, range, 'UTC', other)).map((e) => e.description)).toEqual(['zweites']);
+    expect((await TimeEntry.getByCustomerIdInRange(1, range, 'UTC', projectId)).map((e) => e.description)).toEqual(['erstes']);
+    expect(await TimeEntry.getByCustomerIdInRange(1, range, 'UTC')).toHaveLength(2);
+  });
 });
 
 describe('TimeEntry.search', () => {

@@ -61,4 +61,4 @@ function parseEntryFilter(query) {
   };
 }
 
-module.exports = { parseEntryFilter, MAX_SEARCH_LENGTH };
+module.exports = { parseEntryFilter, isDate, isId, MAX_SEARCH_LENGTH };

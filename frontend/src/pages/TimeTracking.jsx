@@ -1,6 +1,6 @@
 import { useState, useEffect, useId, useRef } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
-import { PlusIcon } from '@heroicons/react/24/outline'
+import { ArrowDownTrayIcon, PlusIcon } from '@heroicons/react/24/outline'
 import { msg } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { api } from '../api'
@@ -19,6 +19,7 @@ import EntriesList from '../components/EntriesList'
 import EditableRecord from '../components/EditableRecord'
 import RecordForm from '../components/RecordForm'
 import EntryForm from '../components/EntryForm'
+import ExportForm from '../components/ExportForm'
 import { tasksOf, tasksOfAll } from '../tasks'
 import SetTaskBar from '../components/SetTaskBar'
 import { useBulkTask } from '../hooks/useBulkTask'
@@ -75,6 +76,7 @@ function TimeTracking({ customers, onCustomersChange, timer, settings }) {
   const [runProjectAction, projectError] = useAction()
   const [runEntriesAction, entriesError] = useAction()
   const [runArchive, archiveError] = useAction()
+  const [runExport, exportError, clearExportError] = useAction()
   // Archived customers and projects are hidden from the lists unless this is on (the selected one always stays visible)
   const [showArchived, setShowArchived] = useState(false)
   const { t, i18n } = useLingui()
@@ -219,6 +221,7 @@ function TimeTracking({ customers, onCustomersChange, timer, settings }) {
 
   const openDialog = (name) => {
     clearAddError()
+    clearExportError()
     setDialog(name)
   }
   const closeDialog = () => setDialog(null)
@@ -395,6 +398,20 @@ function TimeTracking({ customers, onCustomersChange, timer, settings }) {
       refreshEntries()
     }
     return created
+  }
+
+  // The CSV of a free period for the selected project, or all projects of the customer
+  const exportPeriod = async ({ from, to }) => {
+    const done = await runExport(
+      async () => {
+        await api.downloadPeriodCSV(selectedCustomer.id, from, to, i18n.locale, selectedProjectId)
+        return true
+      },
+      msg`CSV could not be downloaded.`,
+      { 404: msg`There are no entries in this period.`, 400: msg`Check the dates.` },
+    )
+    if (done) closeDialog()
+    return Boolean(done)
   }
 
   const archivedProjectIds = new Set(projects.filter((p) => projectIsArchived(p, selectedCustomer)).map((p) => p.id))
@@ -599,12 +616,18 @@ function TimeTracking({ customers, onCustomersChange, timer, settings }) {
           <section aria-labelledby={entriesHeadingId} className={`${ui.card} flex flex-col gap-4`}>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 id={entriesHeadingId} className="text-lg font-semibold"><Trans>Entries for {entriesOf}</Trans></h2>
-              {trackableProjects.length > 0 && (
-                <button onClick={() => openDialog('entry')} className={ui.buttonSecondary}>
-                  <PlusIcon aria-hidden="true" className="h-4 w-4" />
-                  <Trans>Add time</Trans>
+              <div className="flex flex-wrap items-center gap-2">
+                <button onClick={() => openDialog('export')} className={ui.buttonSecondary}>
+                  <ArrowDownTrayIcon aria-hidden="true" className="h-4 w-4" />
+                  <Trans>Export CSV</Trans>
                 </button>
-              )}
+                {trackableProjects.length > 0 && (
+                  <button onClick={() => openDialog('entry')} className={ui.buttonSecondary}>
+                    <PlusIcon aria-hidden="true" className="h-4 w-4" />
+                    <Trans>Add time</Trans>
+                  </button>
+                )}
+              </div>
             </div>
             <ErrorMessage message={entriesError} />
             <SetTaskBar count={bulk.selection.count} done={bulk.done} suggestions={tasksOfAll(entries)} onApply={bulk.apply}
@@ -622,6 +645,9 @@ function TimeTracking({ customers, onCustomersChange, timer, settings }) {
       <Modal title={t`New project`} open={dialog === 'project'} onClose={closeDialog}>
         <RecordForm fields={projectFields} initialValues={{ name: '', hourlyRate: defaultRate == null ? '' : String(defaultRate) }} submitLabel={t`Save`}
           onSubmit={addProject} onCancel={closeDialog} error={addError} />
+      </Modal>
+      <Modal title={t`Export CSV`} open={dialog === 'export'} onClose={closeDialog}>
+        <ExportForm scope={entriesOf} onSubmit={exportPeriod} onCancel={closeDialog} error={exportError} />
       </Modal>
       <Modal title={t`Add time`} open={dialog === 'entry'} onClose={closeDialog}>
         <EntryForm projects={trackableProjects} projectId={addEntryProjectId} taskSuggestions={tasksOf(entries, addEntryProjectId)} submitLabel={t`Save`}

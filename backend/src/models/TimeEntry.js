@@ -173,12 +173,12 @@ class TimeEntry {
   }
 
   // A customer's entries that start in [from, to) (ISO strings, see monthRange in utils/period.js), newest first
-  static async getByCustomerIdInRange(customerId, { from, to }, timeZone) {
+  static async getByCustomerIdInRange(customerId, { from, to }, timeZone, projectId = null) {
     const result = await pool.query(
       `${WITH_PROJECT_AND_CUSTOMER}
-       WHERE c.id = $1 AND te.start_time >= $2 AND te.start_time < $3
+       WHERE c.id = $1 AND te.start_time >= $2 AND te.start_time < $3${projectId == null ? '' : ' AND te.project_id = $4'}
        ORDER BY te.start_time DESC`,
-      [customerId, from, to]
+      projectId == null ? [customerId, from, to] : [customerId, from, to, projectId]
     );
     return priced(result.rows, timeZone);
   }

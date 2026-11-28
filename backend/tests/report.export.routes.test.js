@@ -219,3 +219,120 @@ describe('GET /api/reports/customer/:id/csv with amounts', () => {
     expect(await response.json()).toEqual({ error: 'amounts must be 0 or 1' });
   });
 });
+
+describe('GET /api/reports/customer/:id/csv for a free period and one project', () => {
+  const lines = async (response) => Buffer.from(await response.arrayBuffer()).toString('utf8').slice(1).split('\r\n');
+  const addEntry = async (customer, start, end, description, projectName = 'Edge') => {
+    const projectId = (await mockPool.query('INSERT INTO projects (customer_id, name, hourly_rate) VALUES ($1, $2, 80) RETURNING id', [customer, projectName])).rows[0].id;
+    await mockPool.query('INSERT INTO time_entries (project_id, start_time, end_time, description) VALUES ($1, $2, $3, $4)', [projectId, start, end, description]);
+    return projectId;
+  };
+  const projectIdOf = async (name) => (await mockPool.query('SELECT id FROM projects WHERE name = $1', [name])).rows[0].id;
+
+  test('exports exactly the entries starting between from and to, both days included, across a month end', async () => {
+    await addEntry(customerId, '2026-08-31 10:00:00', '2026-08-31 11:00:00', 'before');
+    await addEntry(customerId, '2026-09-30 10:00:00', '2026-09-30 11:00:00', 'last of september');
+    await addEntry(customerId, '2026-10-01 10:00:00', '2026-10-01 11:00:00', 'first of october');
+    await addEntry(customerId, '2026-10-02 10:00:00', '2026-10-02 11:00:00', 'after');
+
+    const body = (await lines(await get('from=2026-09-30&to=2026-10-01&lang=en'))).join('\n');
+
+    expect(body).toContain('last of september');
+    expect(body).toContain('first of october');
+    expect(body).not.toContain('before');
+    expect(body).not.toContain('after');
+    expect(body).not.toContain('Konzept');
+  });
+
+  test('handles the entries around midnight of the first and last day in the browser\'s time zone', async () => {
+    await addEntry(customerId, '2026-10-09 21:59:00', '2026-10-09 22:30:00', 'before from');
+    await addEntry(customerId, '2026-10-09 22:00:00', '2026-10-09 22:30:00', 'first minute');
+    await addEntry(customerId, '2026-10-10 21:59:00', '2026-10-10 22:30:00', 'last minute');
+    await addEntry(customerId, '2026-10-10 22:00:00', '2026-10-10 22:30:00', 'after to');
+
+    const berlin = (await lines(await get('from=2026-10-10&to=2026-10-10&lang=en&tz=Europe%2FBerlin'))).join('\n');
+    const utc = (await lines(await get('from=2026-10-10&to=2026-10-10&lang=en'))).join('\n');
+
+    expect(berlin).toContain('first minute');
+    expect(berlin).toContain('last minute');
+    expect(berlin).not.toContain('before from');
+    expect(berlin).not.toContain('after to');
+    expect(utc).toContain('last minute');
+    expect(utc).toContain('after to');
+    expect(utc).not.toContain('first minute');
+  });
+
+  test('names the file with from_to, in the language of the report', async () => {
+    const english = await get('from=2026-09-21&to=2026-09-22&lang=en');
+    const german = await get('from=2026-09-21&to=2026-09-22&lang=de');
+
+    expect(english.headers.get('content-disposition')).toContain('time-report-Muster GmbH-2026-09-21_2026-09-22.csv');
+    expect(german.headers.get('content-disposition')).toContain('abrechnung-Muster GmbH-2026-09-21_2026-09-22.csv');
+  });
+
+  test('exports only the entries of the project, with a month too', async () => {
+    const edge = await addEntry(customerId, '2026-09-23 08:00:00', '2026-09-23 09:00:00', 'only edge');
+
+    const range = await lines(await get(`from=2026-09-01&to=2026-09-30&projectId=${edge}&lang=en`));
+    const month = await lines(await get(`month=9&year=2026&projectId=${edge}&lang=en`));
+
+    expect(range).toEqual(['Date,Start,End,Customer,Project,Description,Hours', '2026-09-23,08:00,09:00,Muster GmbH,Edge,only edge,1.00', '']);
+    expect(month).toEqual(range);
+    expect((await lines(await get(`from=2026-09-01&to=2026-09-30&projectId=${await projectIdOf('Website')}&lang=en`))).join('\n')).not.toContain('only edge');
+  });
+
+  test('answers 404 for a project of another customer or an unknown project, even with entries in the period', async () => {
+    const other = (await mockPool.query("INSERT INTO customers (name) VALUES ('Andere AG') RETURNING id")).rows[0].id;
+    const foreign = await addEntry(other, '2026-09-23 08:00:00', '2026-09-23 09:00:00', 'fremd', 'Fremd');
+
+    for (const id of [foreign, 99999]) {
+      const response = await get(`from=2026-09-01&to=2026-09-30&projectId=${id}`);
+
+      expect(response.status).toBe(404);
+      expect(await response.json()).toEqual({ error: 'Project not found' });
+    }
+  });
+
+  test('answers 400 for a project id that is not a number', async () => {
+    for (const id of ['abc', '0', '-1', '1.5', '99999999999']) {
+      expect((await get(`from=2026-09-01&to=2026-09-30&projectId=${id}`)).status).toBe(400);
+    }
+  });
+
+  test('answers 404 for a period without entries', async () => {
+    const response = await get('from=2026-01-01&to=2026-01-31');
+
+    expect(response.status).toBe(404);
+    expect(await response.json()).toEqual({ error: 'No time entries found for the specified period' });
+  });
+
+  test.each([
+    ['a month together with a range', 'month=9&year=2026&from=2026-09-01&to=2026-09-30', 'Use either month and year or from and to, not both'],
+    ['a year together with a range', 'year=2026&from=2026-09-01&to=2026-09-30', 'Use either month and year or from and to, not both'],
+    ['from after to', 'from=2026-09-30&to=2026-09-01', 'from must not be after to'],
+    ['only from', 'from=2026-09-01', 'from and to are required as dates (YYYY-MM-DD)'],
+    ['only to', 'to=2026-09-01', 'from and to are required as dates (YYYY-MM-DD)'],
+    ['a date that does not exist', 'from=2026-02-30&to=2026-03-01', 'from and to are required as dates (YYYY-MM-DD)'],
+    ['an empty date', 'from=&to=2026-03-01', 'from and to are required as dates (YYYY-MM-DD)'],
+    ['a repeated date', 'from=2026-09-01&from=2026-09-02&to=2026-09-30', 'from and to are required as dates (YYYY-MM-DD)'],
+  ])('answers 400 for %s', async (_name, query, error) => {
+    const response = await get(query);
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({ error });
+  });
+
+  test('accepts a single day as the period', async () => {
+    const body = await lines(await get('from=2026-09-21&to=2026-09-21&lang=en'));
+
+    expect(body).toEqual(['Date,Start,End,Customer,Project,Description,Hours', '2026-09-21,08:00,09:30,Muster GmbH,Website,"Konzept; ""Phase 1""",1.50', '']);
+  });
+
+  test('is not available for the PDF and the JSON report, which stay monthly', async () => {
+    const pdf = await fetch(`${baseUrl}/api/reports/customer/${customerId}/pdf?from=2026-09-01&to=2026-09-30`, { headers: LOGGED_IN });
+    const json = await fetch(`${baseUrl}/api/reports/customer/${customerId}?from=2026-09-01&to=2026-09-30`, { headers: LOGGED_IN });
+
+    expect(pdf.status).toBe(400);
+    expect(json.status).toBe(400);
+  });
+});

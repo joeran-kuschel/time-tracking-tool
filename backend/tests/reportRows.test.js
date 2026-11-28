@@ -258,6 +258,45 @@ describe('reportRows with a billable unit', () => {
     expect(rows).toHaveLength(4);
   });
 
+  describe('for a free period over several months', () => {
+    // 20 minutes at the end of September, 20 at the start of October (Europe/Berlin: the 30th 23:50 UTC is already October 1st)
+    const september = work({ start_time: '2026-09-21T08:00:00Z', end_time: '2026-09-21T08:20:00Z' });
+    const october = work({ start_time: '2026-10-02T08:00:00Z', end_time: '2026-10-02T08:20:00Z' });
+    const adjustmentRows = (list, extra) => reportRows(list, { ...withUnit, ...extra }).rows.slice(list.length);
+
+    test('rounds up each month on its own and names the month in the Date column', () => {
+      const rows = adjustmentRows([october, september], { perMonth: true });
+
+      expect(rows.map((row) => [row[0].text, row[6].number])).toEqual([['2026-09', '0.67'], ['2026-10', '0.67']]);
+    });
+
+    test('rounds the whole period once without perMonth, as a month report does', () => {
+      const rows = adjustmentRows([october, september], {});
+
+      expect(rows.map((row) => [row[0].text, row[6].number])).toEqual([['', '0.33']]);
+    });
+
+    test('puts the month at the first column of the grouped table too, and adds the amounts', () => {
+      const rows = adjustmentRows([september], { perMonth: true, grouped: true, amounts: true });
+
+      expect(rows[0][0]).toEqual({ text: '2026-09' });
+      expect(rows[0].at(-1)).toEqual({ number: '40.00' });
+    });
+
+    test('takes the month in the time zone of the report', () => {
+      const lateSeptember = work({ start_time: '2026-09-30T22:30:00Z', end_time: '2026-09-30T22:50:00Z' });
+
+      expect(adjustmentRows([lateSeptember], { perMonth: true, timeZone: 'Europe/Berlin' })[0][0].text).toBe('2026-10');
+      expect(adjustmentRows([lateSeptember], { perMonth: true })[0][0].text).toBe('2026-09');
+    });
+
+    test('adds no row for a month that is exactly on the unit', () => {
+      const full = work({ start_time: '2026-10-02T08:00:00Z', end_time: '2026-10-02T09:00:00Z' });
+
+      expect(adjustmentRows([full, september], { perMonth: true }).map((row) => row[0].text)).toEqual(['2026-09']);
+    });
+  });
+
   test('a project exactly on the unit gets no adjustment row', () => {
     const { rows } = reportRows([work({ end_time: '2026-09-21T09:00:00Z' })], withUnit);
 

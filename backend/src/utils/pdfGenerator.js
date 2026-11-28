@@ -8,9 +8,11 @@ const { reportAmounts, formatMoney } = require('./amounts');
 const { rowText } = require('./tasks');
 const { unitNote, adjustmentLabel } = require('./billableUnit');
 
-function reportFileName(customerName, month, year, locale, extension = 'pdf') {
+// range: { from, to } (YYYY-MM-DD) for a free period of the CSV; it takes the place of year and month
+function reportFileName(customerName, month, year, locale, extension = 'pdf', range = null) {
   activateLocale(locale);
-  return `${i18n._({ id: 'report.filename', message: 'time-report' })}-${customerName}-${year}-${month}.${extension}`;
+  const period = range ? `${range.from}_${range.to}` : `${year}-${month}`;
+  return `${i18n._({ id: 'report.filename', message: 'time-report' })}-${customerName}-${period}.${extension}`;
 }
 
 // IBM Plex Sans, the app's font (assets/fonts, from @ibm/plex-sans 1.1.0, SIL Open Font License). Unlike pdfkit's
