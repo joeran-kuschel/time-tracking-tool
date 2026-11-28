@@ -14,11 +14,12 @@ class Customer {
   // rounding: the customer's own rounding rule { minutes, direction }, or null/undefined to use the global setting
   // reportLanguage: 'de' or 'en' for reports always in that language, or null/undefined for the language of the app
   // invoiceDetails: { address, taxId } for invoices, each null/undefined when not set
-  static async create(name, email, rounding, reportLanguage, invoiceDetails) {
+  // billableUnit: the customer's own smallest billable unit in minutes (0, 30 or 60), or null/undefined to use the global setting
+  static async create(name, email, rounding, reportLanguage, invoiceDetails, billableUnit) {
     const result = await pool.query(
-      `INSERT INTO customers (name, email, rounding_minutes, rounding_direction, report_language, address, tax_id)
-       VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *`,
-      [name, email, rounding?.minutes ?? null, rounding?.direction ?? null, reportLanguage ?? null, invoiceDetails?.address ?? null, invoiceDetails?.taxId ?? null]
+      `INSERT INTO customers (name, email, rounding_minutes, rounding_direction, report_language, address, tax_id, billable_unit_minutes)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING *`,
+      [name, email, rounding?.minutes ?? null, rounding?.direction ?? null, reportLanguage ?? null, invoiceDetails?.address ?? null, invoiceDetails?.taxId ?? null, billableUnit ?? null]
     );
     return result.rows[0];
   }
@@ -26,7 +27,8 @@ class Customer {
   // rounding: undefined keeps the stored rule, null sets "use the global setting", { minutes, direction } sets an own rule
   // reportLanguage: undefined keeps the stored language, null sets "the language of the app", 'de' or 'en' sets it
   // invoiceDetails: { address, taxId }; a field that is undefined keeps the stored value, null removes it
-  static async update(id, name, email, rounding, reportLanguage, invoiceDetails) {
+  // billableUnit: undefined keeps the stored unit, null sets "use the global setting", 0, 30 or 60 sets an own unit
+  static async update(id, name, email, rounding, reportLanguage, invoiceDetails, billableUnit) {
     // Only what is given is changed. The column names are fixed here; the values are parameters.
     const assignments = ['name = $1', 'email = $2'];
     const values = [name, email];
@@ -37,6 +39,10 @@ class Customer {
     if (reportLanguage !== undefined) {
       assignments.push(`report_language = $${values.length + 1}`);
       values.push(reportLanguage);
+    }
+    if (billableUnit !== undefined) {
+      assignments.push(`billable_unit_minutes = $${values.length + 1}`);
+      values.push(billableUnit);
     }
     for (const [key, column] of [['address', 'address'], ['taxId', 'tax_id']]) {
       if (invoiceDetails?.[key] !== undefined) {

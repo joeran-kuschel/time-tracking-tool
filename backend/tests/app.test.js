@@ -79,7 +79,7 @@ describe('request bodies', () => {
     });
 
     expect(response.status).toBe(201);
-    expect(Customer.create).toHaveBeenCalledWith('Muster', null, undefined, undefined, {});
+    expect(Customer.create).toHaveBeenCalledWith('Muster', null, undefined, undefined, {}, undefined);
   });
 
   test('ignores form data, which other sites can send without a CORS check', async () => {
@@ -349,6 +349,35 @@ describe('the logo', () => {
   });
 });
 
+describe('the billable unit of a customer, through the routes', () => {
+  const send = (method, path, body) => fetch(`${baseUrl}/api/customers${path}`, {
+    method,
+    headers: { 'Content-Type': 'application/json', ...LOGGED_IN },
+    body: JSON.stringify(body),
+  });
+
+  test.each([[null], [0], [30], [60]])('POST and PUT pass %j on to the model', async (minutes) => {
+    Customer.update.mockResolvedValue({ id: 1 });
+
+    expect((await send('POST', '', { name: 'Muster', billableUnitMinutes: minutes })).status).toBe(201);
+    expect((await send('PUT', '/1', { name: 'Muster', billableUnitMinutes: minutes })).status).toBe(200);
+
+    expect(Customer.create).toHaveBeenCalledWith('Muster', null, undefined, undefined, {}, minutes);
+    expect(Customer.update).toHaveBeenCalledWith('1', 'Muster', null, undefined, undefined, {}, minutes);
+  });
+
+  test.each([[15], ['30'], [true], [30.5], [[30]]])('refuses %j with 400', async (minutes) => {
+    const created = await send('POST', '', { name: 'Muster', billableUnitMinutes: minutes });
+    const changed = await send('PUT', '/1', { name: 'Muster', billableUnitMinutes: minutes });
+
+    expect(created.status).toBe(400);
+    expect(changed.status).toBe(400);
+    expect((await created.json()).error).toMatch(/billableUnitMinutes/);
+    expect(Customer.create).not.toHaveBeenCalled();
+    expect(Customer.update).not.toHaveBeenCalled();
+  });
+});
+
 describe('the address and tax ID of a customer, through the routes', () => {
   const send = (method, path, body) => fetch(`${baseUrl}/api/customers${path}`, {
     method,
@@ -360,7 +389,7 @@ describe('the address and tax ID of a customer, through the routes', () => {
     const response = await send('POST', '', { name: 'Muster', address: 'Musterweg 1\n12345 Beispielstadt', taxId: 'DE123456789' });
 
     expect(response.status).toBe(201);
-    expect(Customer.create).toHaveBeenCalledWith('Muster', null, undefined, undefined, { address: 'Musterweg 1\n12345 Beispielstadt', taxId: 'DE123456789' });
+    expect(Customer.create).toHaveBeenCalledWith('Muster', null, undefined, undefined, { address: 'Musterweg 1\n12345 Beispielstadt', taxId: 'DE123456789' }, undefined);
   });
 
   test('PUT with only a name leaves them out, so the stored ones stay', async () => {
@@ -369,7 +398,7 @@ describe('the address and tax ID of a customer, through the routes', () => {
     const response = await send('PUT', '/1', { name: 'Neu' });
 
     expect(response.status).toBe(200);
-    expect(Customer.update).toHaveBeenCalledWith('1', 'Neu', null, undefined, undefined, {});
+    expect(Customer.update).toHaveBeenCalledWith('1', 'Neu', null, undefined, undefined, {}, undefined);
   });
 
   test('PUT with null removes them', async () => {
@@ -377,7 +406,7 @@ describe('the address and tax ID of a customer, through the routes', () => {
 
     await send('PUT', '/1', { name: 'Neu', address: null, taxId: null });
 
-    expect(Customer.update).toHaveBeenCalledWith('1', 'Neu', null, undefined, undefined, { address: null, taxId: null });
+    expect(Customer.update).toHaveBeenCalledWith('1', 'Neu', null, undefined, undefined, { address: null, taxId: null }, undefined);
   });
 
   test.each([

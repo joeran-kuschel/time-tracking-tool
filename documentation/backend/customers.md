@@ -11,7 +11,7 @@ All paths are under `/api/customers`.
 | `GET` | `/` | All customers, sorted by name |
 | `GET` | `/:id` | One customer, or `404` |
 | `POST` | `/` | Create a customer |
-| `PUT` | `/:id` | Replace name and email; set, change or remove the rounding rule and the report language if the body names them |
+| `PUT` | `/:id` | Replace name and email; set, change or remove the rounding rule, the billable unit and the report language if the body names them |
 | `POST` | `/:id/archive`, `/:id/unarchive` | Archive a customer or restore it, see [Archiving](#archiving) |
 | `DELETE` | `/:id` | Delete a customer |
 
@@ -22,6 +22,7 @@ All paths are under `/api/customers`.
 | `id` | integer | Generated |
 | `name` | text, max. 255 | Required (`400` otherwise) |
 | `email` | text, max. 255 | Optional; missing or empty is stored as `null` |
+| `billable_unit_minutes` | smallint | The customer's own [billable unit](reports.md#billable-unit) (0, 30 or 60), see below; `null` means the global setting (every customer until a unit is set) |
 | `rounding_minutes`, `rounding_direction` | smallint, text | The customer's own [rounding rule](reports.md#rounding), see below; both `null` means the global setting (every customer until a rule is set) |
 | `report_language` | text | The language of the customer's PDF and CSV reports (`de` or `en`), see [Report language](#report-language); `null` means the language of the app (every customer until one is set) |
 | `address`, `tax_id` | text, max. 300 (at most 6 lines) / max. 30 (one line) | The customer's address and tax ID for invoices, see [Details for invoices](#details-for-invoices); `null` when not set |
@@ -72,6 +73,20 @@ rows have the columns above):
   `config/settingsOptions.js` disagree. Existing customers have neither and so use the global setting.
 - The rule that applies to an entry is the one of its customer, otherwise the global one (`utils/rounding.js`,
   `ruleOfEntry`); see [Reports API](reports.md#rounding) for what it does.
+
+## Billable unit
+
+A customer can have its own smallest billable unit, which rounds the summed hours of each of its projects in a month up in reports (`POST` and `PUT` take `billableUnitMinutes`):
+
+| Body | Meaning |
+|---|---|
+| `billableUnitMinutes: null` | Use the global setting (the default) |
+| `billableUnitMinutes: 0` | No unit for this customer, although the global setting has one |
+| `billableUnitMinutes: 30` or `60` | An own unit: a half hour or an hour (the units of the [settings](settings.md)) |
+
+- A body without `billableUnitMinutes` keeps the stored unit on `PUT`. Anything else is a `400`.
+- The database enforces it too: migration `021_customer_billable_unit.sql` adds the column with the named check `customers_billable_unit_minutes_check` (`NULL`, 0, 30 or 60). The list of units is also in `settings_billable_unit_minutes_check`; tests fail when a check and `BILLABLE_UNITS` disagree.
+- The unit that applies is the one of the customer, otherwise the global one (`unitOfCustomer` in `utils/billableUnit.js`; the entry queries add `customer_billable_unit_minutes` for the report list). What it does: [Reports API](reports.md#billable-unit).
 
 ## Archiving
 

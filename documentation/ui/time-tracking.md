@@ -15,10 +15,10 @@ screens the sidebar sits above the main area (see [Design](design.md)).
 - The sidebar lists all customers, sorted by name. Selecting one opens it in the main area; the selected one is marked
   with `aria-pressed`. The customer of the running timer has a red dot, and its button name ends in *, Timer läuft*
   (*, timer running*).
-- **+** (*New customer*) next to the heading opens a dialog with name, optional email, **Rounding**, **Report language** and the optional **Address for invoices** and **Tax ID** (see below). The
+- **+** (*New customer*) next to the heading opens a dialog with name, optional email, **Rounding**, **Smallest billable unit**, **Report language** and the optional **Address for invoices** and **Tax ID** (see below). The
   new customer is added to the list but not selected.
 - The main area shows the customer's name as the page heading (`<h1>`) and its email. Next to it:
-  - The pencil icon (**Edit**) replaces the heading with a form (*Edit customer*: name, email, **Rounding**, **Report language**, **Address for invoices**, **Tax ID**); **Save**,
+  - The pencil icon (**Edit**) replaces the heading with a form (*Edit customer*: name, email, **Rounding**, **Smallest billable unit**, **Report language**, **Address for invoices**, **Tax ID**); **Save**,
     **Cancel** or Escape close it.
   - The trash icon (**Delete**) asks in place first (*Delete Muster GmbH and all its projects and time entries?*). This
     can't be undone. While the running timer belongs to the customer, deleting fails with *Stop the running timer
@@ -32,6 +32,7 @@ screens the sidebar sits above the main area (see [Design](design.md)).
   its own rule shows it under the name (*Rounding: Quarter hour (15 minutes), Up*); a customer on the global setting
   shows nothing. The rule applies to the customer's reports, the Dashboard and the month summary; the entries below stay
   exact. Details: [Customers API](../backend/customers.md#rounding-rule).
+- **Smallest billable unit** (German: *Kleinste abrechenbare Einheit*) is a select after **Rounding**: **Use the global setting** (default), **No minimum**, **Half hour (0.5 hours)** or **1 hour**. The customer's choice wins over the [setting](settings.md), so one customer can be billed in full hours while another one is billed exactly, and **No minimum** switches the unit off for this customer. A customer with its own unit shows it under the name (*Billable unit: 1 hour*, German: *Abrechenbare Einheit: 1 Stunde*). It applies to the customer's [reports](reports.md#billable-unit), PDF and CSV and to the list of reports; the Dashboard, the month summary and invoices do not use it yet. Details: [Customers API](../backend/customers.md#billable-unit).
 - **Report language** (German: *Berichtssprache*) is a second select in the customer form: **Same as the app** (default;
   German: *Wie die App*), **German** or **English**. It sets the language of the customer's PDF and CSV files, so a
   freelancer with German and English customers does not have to switch the app before each download; the app and the

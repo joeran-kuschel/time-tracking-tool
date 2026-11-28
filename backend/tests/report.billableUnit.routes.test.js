@@ -141,3 +141,72 @@ describe('reports with the billable unit, on the real schema', () => {
     expect(Buffer.from(await response.arrayBuffer()).subarray(0, 5).toString()).toBe('%PDF-');
   });
 });
+
+describe('the billable unit of a customer, on the real schema', () => {
+  const setOwn = (minutes) => mockPool.query('UPDATE customers SET billable_unit_minutes = $1 WHERE id = $2', [minutes, customerId]);
+  // Website 70 minutes, App 10 minutes: 60 gives 2 h + 1 h = 3 h, 30 gives 1.5 h + 0.5 h = 2 h, no unit 1.33 h
+
+  test('an own unit of 30 wins over the global 60 in the report, the CSV and the list', async () => {
+    await setUnit(60);
+    await setOwn(30);
+
+    const body = await report('amounts=1');
+    const lines = await csv('amounts=1');
+
+    expect(body.billableUnit).toBe(30);
+    expect(body.totalHours).toBe('2.00');
+    expect(body.projects.map((p) => [p.name, p.hours])).toEqual([['Website', '1.50'], ['App', '0.50']]);
+    expect(lines).toHaveLength(6);
+    expect(lines.slice(1).reduce((total, line) => total + Number(line.split(',')[6]), 0)).toBeCloseTo(2, 1);
+    expect(await overviewMinutes()).toBe(120);
+  });
+
+  test('an own unit of 0 is exact although the global unit is 60', async () => {
+    await setUnit(60);
+    await setOwn(0);
+
+    const body = await report('amounts=1');
+
+    expect(body).not.toHaveProperty('billableUnit');
+    expect(body.projects.every((p) => !('adjustmentHours' in p))).toBe(true);
+    expect(body.totalHours).toBe('1.33');
+    expect(await csv()).toHaveLength(4);
+    expect(await overviewMinutes()).toBe(80);
+  });
+
+  test('a customer without an own unit (null) follows the global one', async () => {
+    await setUnit(60);
+    await setOwn(null);
+
+    expect((await report()).billableUnit).toBe(60);
+    expect(await overviewMinutes()).toBe(180);
+  });
+
+  test('an own unit of 60 applies without a global unit', async () => {
+    await setOwn(60);
+
+    expect((await report()).totalHours).toBe('3.00');
+    expect(await overviewMinutes()).toBe(180);
+  });
+
+  test('the unit of one customer does not touch another one in the list', async () => {
+    await setUnit(60);
+    await setOwn(0);
+    const other = (await mockPool.query("INSERT INTO customers (name) VALUES ('Andere') RETURNING id")).rows[0].id;
+    const project = (await mockPool.query("INSERT INTO projects (customer_id, name, hourly_rate) VALUES ($1, 'X', 10) RETURNING id", [other])).rows[0].id;
+    await entry(project, '2026-09-02 08:00:00', '2026-09-02 08:10:00');
+
+    const { reports } = await (await get('overview?month=2026-09&tz=UTC')).json();
+
+    expect(reports.map((r) => [r.customerName, r.minutes]).sort()).toEqual([['Andere', 60], ['Muster GmbH', 80]]);
+  });
+
+  test('the PDF with an own unit is a real PDF', async () => {
+    await setOwn(30);
+
+    const response = await get(`customer/${customerId}/pdf?month=9&year=2026&tz=UTC&lang=en`);
+
+    expect(response.status).toBe(200);
+    expect(Buffer.from(await response.arrayBuffer()).subarray(0, 5).toString()).toBe('%PDF-');
+  });
+});

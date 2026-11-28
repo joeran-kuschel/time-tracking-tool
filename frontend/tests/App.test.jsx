@@ -649,7 +649,7 @@ describe('App', () => {
       await userEvent.selectOptions(within(dialog).getByLabelText(labelOf), 'en')
       await userEvent.click(within(dialog).getByRole('button', { name: 'Speichern' }))
 
-      expect(api.createCustomer).toHaveBeenCalledWith('Eigen AG', '', { roundingMinutes: null, roundingDirection: null, reportLanguage: 'en', address: null, taxId: null })
+      expect(api.createCustomer).toHaveBeenCalledWith('Eigen AG', '', { roundingMinutes: null, roundingDirection: null, billableUnitMinutes: null, reportLanguage: 'en', address: null, taxId: null })
     })
 
     test('a new customer without a choice uses the language of the app (null)', async () => {
@@ -731,7 +731,7 @@ describe('App', () => {
       await userEvent.selectOptions(within(dialog).getByLabelText(labelOf), 'Viertelstunde (15 Minuten), Auf- oder abrunden (nächstgelegene Stufe)')
       await userEvent.click(within(dialog).getByRole('button', { name: 'Speichern' }))
 
-      expect(api.createCustomer).toHaveBeenCalledWith('Eigen AG', '', { roundingMinutes: 15, roundingDirection: 'nearest', reportLanguage: null, address: null, taxId: null })
+      expect(api.createCustomer).toHaveBeenCalledWith('Eigen AG', '', { roundingMinutes: 15, roundingDirection: 'nearest', billableUnitMinutes: null, reportLanguage: null, address: null, taxId: null })
     })
 
     test('offers the global setting, no rounding and every step in both directions', async () => {
@@ -759,7 +759,7 @@ describe('App', () => {
       await userEvent.selectOptions(screen.getByLabelText(labelOf), 'none')
       await userEvent.click(screen.getByRole('button', { name: 'Speichern' }))
 
-      expect(api.updateCustomer).toHaveBeenCalledWith(1, 'Muster GmbH', '', { roundingMinutes: 0, roundingDirection: 'up', reportLanguage: null, address: null, taxId: null })
+      expect(api.updateCustomer).toHaveBeenCalledWith(1, 'Muster GmbH', '', { roundingMinutes: 0, roundingDirection: 'up', billableUnitMinutes: null, reportLanguage: null, address: null, taxId: null })
     })
 
     test('a changed rule loads the customer\'s entries again, so the month summary follows it; an unchanged rule does not', async () => {
@@ -804,7 +804,7 @@ describe('App', () => {
       await userEvent.selectOptions(screen.getByLabelText(labelOf), 'global')
       await userEvent.click(screen.getByRole('button', { name: 'Speichern' }))
 
-      expect(api.updateCustomer).toHaveBeenCalledWith(1, 'Muster GmbH', '', { roundingMinutes: null, roundingDirection: null, reportLanguage: null, address: null, taxId: null })
+      expect(api.updateCustomer).toHaveBeenCalledWith(1, 'Muster GmbH', '', { roundingMinutes: null, roundingDirection: null, billableUnitMinutes: null, reportLanguage: null, address: null, taxId: null })
     })
 
     test('a failed save keeps the dialog with the chosen rule, shows the error and sends nothing twice', async () => {
@@ -911,6 +911,137 @@ describe('App', () => {
     })
   })
 
+  describe('the smallest billable unit of a customer', () => {
+    const labelOf = 'Kleinste abrechenbare Einheit'
+    const created = (unit) => ({ roundingMinutes: null, roundingDirection: null, billableUnitMinutes: unit, reportLanguage: null, address: null, taxId: null })
+
+    test('is offered after the rounding with the global setting first, and a new customer starts on it', async () => {
+      api.getCustomers.mockResolvedValue([])
+      await renderTimeTracking()
+      const dialog = await openNewCustomer()
+
+      const select = within(dialog).getByLabelText(labelOf)
+
+      expect(select).toHaveValue('global')
+      expect(within(select).getAllByRole('option').map((o) => [o.value, o.textContent])).toEqual([
+        ['global', 'Globale Einstellung verwenden'], ['0', 'Kein Minimum'], ['30', 'Halbe Stunde (0,5 Stunden)'], ['60', '1 Stunde'],
+      ])
+      const fields = within(dialog).getAllByRole('combobox').map((field) => field.id)
+      expect(fields.indexOf(select.id)).toBe(fields.indexOf(within(dialog).getByLabelText('Rundung').id) + 1)
+    })
+
+    test.each([['Halbe Stunde (0,5 Stunden)', 30], ['1 Stunde', 60], ['Kein Minimum', 0], ['Globale Einstellung verwenden', null]])('a new customer saves %s as %s', async (label, minutes) => {
+      api.getCustomers.mockResolvedValue([])
+      api.createCustomer.mockResolvedValue({ id: 2, name: 'Eigen AG' })
+      await renderTimeTracking()
+      const dialog = await openNewCustomer()
+
+      await userEvent.type(within(dialog).getByLabelText('Name'), 'Eigen AG')
+      await userEvent.selectOptions(within(dialog).getByLabelText(labelOf), label)
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Speichern' }))
+
+      expect(api.createCustomer).toHaveBeenCalledWith('Eigen AG', '', created(minutes))
+    })
+
+    test.each([[30, '30'], [0, '0'], [null, 'global']])('the edit form shows the stored unit %s as %s', async (stored, value) => {
+      api.getCustomers.mockResolvedValue([{ id: 1, name: 'Muster GmbH', email: null, billable_unit_minutes: stored }])
+      await renderTimeTracking()
+      await userEvent.click(await screen.findByRole('button', { name: 'Muster GmbH' }))
+
+      await userEvent.click(await screen.findByRole('button', { name: 'Muster GmbH bearbeiten' }))
+
+      expect(screen.getByLabelText(labelOf)).toHaveValue(value)
+    })
+
+    test('the edit form saves a changed unit, and the global setting again with null', async () => {
+      api.getCustomers.mockResolvedValue([{ id: 1, name: 'Muster GmbH', email: null, billable_unit_minutes: 30 }])
+      api.updateCustomer.mockResolvedValue({ id: 1 })
+      await renderTimeTracking()
+      await userEvent.click(await screen.findByRole('button', { name: 'Muster GmbH' }))
+
+      await userEvent.click(await screen.findByRole('button', { name: 'Muster GmbH bearbeiten' }))
+      await userEvent.selectOptions(screen.getByLabelText(labelOf), '60')
+      await userEvent.click(screen.getByRole('button', { name: 'Speichern' }))
+      expect(api.updateCustomer).toHaveBeenLastCalledWith(1, 'Muster GmbH', '', created(60))
+
+      await userEvent.click(await screen.findByRole('button', { name: 'Muster GmbH bearbeiten' }))
+      await userEvent.selectOptions(screen.getByLabelText(labelOf), 'global')
+      await userEvent.click(screen.getByRole('button', { name: 'Speichern' }))
+      expect(api.updateCustomer).toHaveBeenLastCalledWith(1, 'Muster GmbH', '', created(null))
+    })
+
+    test('an unchanged form sends the stored unit again, also 0', async () => {
+      api.getCustomers.mockResolvedValue([{ id: 1, name: 'Muster GmbH', email: null, billable_unit_minutes: 0 }])
+      api.updateCustomer.mockResolvedValue({ id: 1 })
+      await renderTimeTracking()
+      await userEvent.click(await screen.findByRole('button', { name: 'Muster GmbH' }))
+
+      await userEvent.click(await screen.findByRole('button', { name: 'Muster GmbH bearbeiten' }))
+      await userEvent.click(screen.getByRole('button', { name: 'Speichern' }))
+
+      expect(api.updateCustomer).toHaveBeenCalledWith(1, 'Muster GmbH', '', created(0))
+    })
+
+    test('a failed save keeps the form with the chosen unit and shows the error', async () => {
+      api.getCustomers.mockResolvedValue([{ id: 1, name: 'Muster GmbH', billable_unit_minutes: null }])
+      api.updateCustomer.mockRejectedValue(new ApiError('Server error', 500))
+      await renderTimeTracking()
+      await userEvent.click(await screen.findByRole('button', { name: 'Muster GmbH' }))
+
+      await userEvent.click(await screen.findByRole('button', { name: 'Muster GmbH bearbeiten' }))
+      await userEvent.selectOptions(screen.getByLabelText(labelOf), '30')
+      await userEvent.click(screen.getByRole('button', { name: 'Speichern' }))
+
+      expect(await screen.findByRole('alert')).toBeInTheDocument()
+      expect(screen.getByLabelText(labelOf)).toHaveValue('30')
+    })
+
+    test('the line under the name shows an own unit only (also "no minimum"), not the global setting', async () => {
+      api.getCustomers.mockResolvedValue([
+        { id: 1, name: 'Muster GmbH', billable_unit_minutes: 60 },
+        { id: 2, name: 'Global AG', billable_unit_minutes: null },
+        { id: 3, name: 'Exakt AG', billable_unit_minutes: 0 },
+      ])
+      await renderTimeTracking()
+
+      await userEvent.click(await screen.findByRole('button', { name: 'Muster GmbH' }))
+      expect(await screen.findByText('Abrechenbare Einheit: 1 Stunde')).toBeInTheDocument()
+
+      await userEvent.click(screen.getByRole('button', { name: 'Global AG' }))
+      await screen.findByRole('heading', { level: 1, name: 'Global AG' })
+      expect(screen.queryByText(/^Abrechenbare Einheit:/)).not.toBeInTheDocument()
+
+      await userEvent.click(screen.getByRole('button', { name: 'Exakt AG' }))
+      expect(await screen.findByText('Abrechenbare Einheit: Kein Minimum')).toBeInTheDocument()
+    })
+
+    test('the line and the select follow a language switch', async () => {
+      api.getCustomers.mockResolvedValue([{ id: 1, name: 'Muster GmbH', billable_unit_minutes: 30 }])
+      await renderTimeTracking()
+      await userEvent.click(await screen.findByRole('button', { name: 'Muster GmbH' }))
+      expect(await screen.findByText('Abrechenbare Einheit: Halbe Stunde (0,5 Stunden)')).toBeInTheDocument()
+
+      act(() => { i18n.activate('en') })
+
+      expect(await screen.findByText('Billable unit: Half hour (0.5 hours)')).toBeInTheDocument()
+      await userEvent.click(screen.getByRole('button', { name: 'Edit Muster GmbH' }))
+      expect(screen.getByLabelText('Smallest billable unit')).toHaveValue('30')
+      expect(within(screen.getByLabelText('Smallest billable unit')).getByRole('option', { name: 'Use the global setting' })).toBeInTheDocument()
+    })
+
+    test('the edit form has no accessibility violations, in German and English', async () => {
+      api.getCustomers.mockResolvedValue([{ id: 1, name: 'Muster GmbH', billable_unit_minutes: 30 }])
+      const { container } = await renderTimeTracking()
+      await userEvent.click(await screen.findByRole('button', { name: 'Muster GmbH' }))
+      await userEvent.click(await screen.findByRole('button', { name: 'Muster GmbH bearbeiten' }))
+      expect(await axe(container)).toHaveNoViolations()
+
+      act(() => { i18n.activate('en') })
+      expect(await screen.findByLabelText('Smallest billable unit')).toBeInTheDocument()
+      expect(await axe(container)).toHaveNoViolations()
+    })
+  })
+
   test('opens the report of the selected customer from the month summary', async () => {
     api.getCustomers.mockResolvedValue([{ id: 1, name: 'Muster GmbH' }])
     api.getMonthlyReport.mockResolvedValue({ entries: [], totalHours: '0.00' })
@@ -954,7 +1085,7 @@ describe('App', () => {
     await userEvent.type(within(dialog).getByLabelText('E-Mail (optional)'), 'info@neu.de')
     await userEvent.click(within(dialog).getByRole('button', { name: 'Speichern' }))
 
-    expect(api.createCustomer).toHaveBeenCalledWith('Neu AG', 'info@neu.de', { roundingMinutes: null, roundingDirection: null, reportLanguage: null, address: null, taxId: null })
+    expect(api.createCustomer).toHaveBeenCalledWith('Neu AG', 'info@neu.de', { roundingMinutes: null, roundingDirection: null, billableUnitMinutes: null, reportLanguage: null, address: null, taxId: null })
     expect(await screen.findByRole('button', { name: 'Neu AG', pressed: false })).toBeInTheDocument()
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Neuer Kunde' })).toHaveFocus()
@@ -1230,7 +1361,7 @@ describe('App', () => {
     await userEvent.type(name, 'Muster AG')
     await userEvent.click(screen.getByRole('button', { name: 'Speichern' }))
 
-    expect(api.updateCustomer).toHaveBeenCalledWith(1, 'Muster AG', '', { roundingMinutes: null, roundingDirection: null, reportLanguage: null, address: null, taxId: null })
+    expect(api.updateCustomer).toHaveBeenCalledWith(1, 'Muster AG', '', { roundingMinutes: null, roundingDirection: null, billableUnitMinutes: null, reportLanguage: null, address: null, taxId: null })
     expect(await screen.findByRole('button', { name: 'Muster AG', pressed: true })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Einträge für Website' })).toBeInTheDocument()
     expect(api.getProjects).toHaveBeenCalledTimes(1)
