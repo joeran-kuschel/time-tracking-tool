@@ -5,7 +5,11 @@ const { parseEntryFilter } = require('../utils/entryFilter');
 const { parseTask } = require('../utils/tasks');
 const { isId } = require('../utils/invoicing');
 const { parsePaging, INVALID_PAGING } = require('../utils/paging');
-const { roundingRuleOf, withBilling } = require('../utils/rounding');
+const { roundingRuleOf, withBilling, withBilledHours } = require('../utils/rounding');
+const { withBilledUnit, unitOfCustomer } = require('../utils/billableUnit');
+const { monthAdjustments } = require('../utils/unitAdjustments');
+const { parseMonth, parseTimeZone, monthRange } = require('../utils/period');
+const Customer = require('../models/Customer');
 
 const isValidTime = (value) => typeof value === 'string' && !Number.isNaN(Date.parse(value));
 
@@ -181,10 +185,37 @@ exports.getByProjectId = async (req, res) => {
 exports.getByCustomerId = async (req, res) => {
   try {
     const [entries, settings] = await Promise.all([TimeEntry.getByCustomerId(req.params.customerId), Settings.get()]);
-    res.json(withBilling(entries, roundingRuleOf(settings)));
+    res.json(withBilledUnit(withBilling(entries, roundingRuleOf(settings)), settings.billableUnitMinutes));
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: 'Failed to fetch time entries' });
+  }
+};
+
+// What the customer's billable unit adds to the billing figures of a month (the month summary), next to the entries of
+// GET /customer/:customerId, which can't carry it: { unit, adjustments } with the unit in minutes (0 for none) and the
+// adjustments per project (utils/unitAdjustments.js). Query: month, year (the month) and tz (the browser's time zone, which
+// sets where the month begins and ends, like the report's).
+exports.getBilling = async (req, res) => {
+  try {
+    const { customerId } = req.params;
+    const period = parseMonth(req.query.month, req.query.year);
+    if (!isId(customerId) || !period) {
+      return res.status(400).json({ error: 'A customer, month and year are required' });
+    }
+    const [customer, stored, settings] = await Promise.all([
+      Customer.getById(customerId),
+      TimeEntry.getByCustomerIdInRange(customerId, monthRange(period, parseTimeZone(req.query.tz))),
+      Settings.get(),
+    ]);
+    if (!customer) {
+      return res.status(404).json({ error: 'Customer not found' });
+    }
+    const unit = unitOfCustomer(customer, settings.billableUnitMinutes);
+    res.json({ unit, adjustments: monthAdjustments(withBilledHours(stored, roundingRuleOf(settings)), settings.billableUnitMinutes) });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Failed to fetch the billing of the month' });
   }
 };
 

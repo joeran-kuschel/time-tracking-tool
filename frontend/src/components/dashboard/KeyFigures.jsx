@@ -11,12 +11,12 @@ import { ui } from '../../ui'
 // lastMonthReports: { month, year, reports: [{ customer_id, customer_name, status }] }
 // rounding: { minutes, direction } of the rule, or null/undefined
 // firstDay: the first day of the week, 1 Monday or 0 Sunday (the setting)
-function KeyFigures({ entries, lastMonthReports, now, rounding, firstDay }) {
+function KeyFigures({ entries, lastMonthReports, now, rounding, unit, adjustments, firstDay }) {
   const { i18n } = useLingui()
   const headingId = useId()
 
   const month = monthEntries(entries, now)
-  const customers = byCustomer(month)
+  const customers = byCustomer(month, adjustments)
   const monthMinutes = trackedMinutes(month)
   const monthAmount = customers.reduce((sum, c) => sum + c.amount, 0)
   const workingDays = workingDaysSoFar(now)
@@ -34,7 +34,7 @@ function KeyFigures({ entries, lastMonthReports, now, rounding, firstDay }) {
   const figures = [
     { label: <Trans>This week</Trans>, value: <Duration minutes={weekMinutes(entries, now, firstDay)} />, note: <Trans>{weekStart} to {today}</Trans> },
     { label: <Trans>This month</Trans>, value: <Duration minutes={monthMinutes} />, note: <Trans>{days} working days, {perDay} per day</Trans> },
-    { label: <Trans>Billable in {monthName}</Trans>, value: formatAmount(i18n, monthAmount), note: rounding ? <Trans>Rounded hours × hourly rate of each project</Trans> : <Trans>Hours × hourly rate of each project</Trans> },
+    { label: <Trans>Billable in {monthName}</Trans>, value: formatAmount(i18n, monthAmount), note: rounding || unit ? <Trans>Rounded hours × hourly rate of each project</Trans> : <Trans>Hours × hourly rate of each project</Trans> },
     {
       label: <Trans>Reports sent for {lastMonthName}</Trans>,
       value: total ? <Trans>{sent} of {total}</Trans> : '–',

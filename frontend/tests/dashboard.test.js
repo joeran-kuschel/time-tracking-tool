@@ -262,3 +262,41 @@ describe('dailyMinutes and weeklyMinutes counted as billed hours', () => {
     expect(trackedMinutes(billedEntries.slice(0, 2))).toBe(51)
   })
 })
+
+describe('byCustomer with adjustments of the billable unit', () => {
+  // Muster: Website 210 min (95.00), Shop 90 min (80.00); Berger: Pflege 240 min (85.00)
+  const month = entries.slice(1)
+  const adjustments = [{ projectId: 7, minutes: 30, amount: '47.50' }, { projectId: 9, minutes: 60, amount: '85.00' }]
+
+  test('adds each adjustment to the customer that owns the project', () => {
+    const rows = byCustomer(month, adjustments)
+
+    expect(rows.map((r) => [r.name, r.minutes, r.amount])).toEqual([
+      ['Muster GmbH', 330, 4 * 95 + 1.5 * 80],
+      ['Berger', 300, 5 * 85],
+    ])
+    expect(rows.find((r) => r.name === 'Muster GmbH').projects.map((p) => [p.project.name, p.minutes])).toEqual([['Website', 240], ['Shop', 90]])
+  })
+
+  test('orders the customers by the billed minutes: a unit can change who comes first', () => {
+    // Without the unit Muster has 300 minutes and Berger 240; with 120 more Berger has 360
+    expect(byCustomer(month).map((r) => r.name)).toEqual(['Muster GmbH', 'Berger'])
+    expect(byCustomer(month, [{ projectId: 9, minutes: 120, amount: '170.00' }]).map((r) => r.name)).toEqual(['Berger', 'Muster GmbH'])
+  })
+
+  test('is as before without adjustments', () => {
+    expect(byCustomer(month, [])).toEqual(byCustomer(month))
+  })
+
+  test('a cent-only adjustment changes the amount of its customer only', () => {
+    const rows = byCustomer(month, [{ projectId: 9, minutes: 0, amount: '0.01' }])
+
+    expect(rows.find((r) => r.name === 'Berger')).toMatchObject({ minutes: 240 })
+    expect(rows.find((r) => r.name === 'Berger').amount).toBeCloseTo(340.01, 10)
+    expect(rows.find((r) => r.name === 'Muster GmbH').amount).toBeCloseTo(3.5 * 95 + 1.5 * 80, 10)
+  })
+
+  test('a customer with only a running entry stays out, whatever the adjustments', () => {
+    expect(byCustomer([entries[4]], [{ projectId: 9, minutes: 60, amount: '85.00' }])).toEqual([])
+  })
+})

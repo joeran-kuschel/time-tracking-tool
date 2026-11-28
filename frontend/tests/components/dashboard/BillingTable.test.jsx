@@ -87,3 +87,36 @@ describe('BillingTable with rounding rules that differ by customer', () => {
     expect(await axe(container)).toHaveNoViolations()
   })
 })
+
+describe('BillingTable with a billable unit', () => {
+  test.each([
+    [30, 'Monatsstunden je Projekt auf halbe Stunden aufgerundet.'],
+    [60, 'Monatsstunden je Projekt auf volle Stunden aufgerundet.'],
+    [{ mixed: true }, 'Die abrechenbare Einheit unterscheidet sich je Kunde.'],
+  ])('names the unit %j once, under the heading', (unit, sentence) => {
+    renderTable({ unit })
+
+    expect(screen.getAllByText(sentence)).toHaveLength(1)
+  })
+
+  test('names the unit in English', () => {
+    i18n.activate('en')
+    renderTable({ unit: 60 })
+
+    expect(screen.getByText('Monthly hours of each project rounded up to full hours.')).toBeInTheDocument()
+  })
+
+  test('names no unit without one, and not for an empty month', () => {
+    const { rerender } = renderTable({ unit: 0 })
+    expect(screen.queryByText(/Monatsstunden/)).not.toBeInTheDocument()
+
+    rerender(<BillingTable rows={[]} now={now} lastMonthReports={lastMonthReports} unit={60} />)
+    expect(screen.queryByText(/Monatsstunden/)).not.toBeInTheDocument()
+  })
+
+  test('has no detectable accessibility violations with the note', async () => {
+    const { container } = renderTable({ unit: 60, rounding: rule })
+
+    expect(await axe(container)).toHaveNoViolations()
+  })
+})

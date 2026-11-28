@@ -221,3 +221,48 @@ describe('summarize amounts without a rounding rule', () => {
     expect(summarize([at(1, 7, 60)], [{ id: 7, name: 'Gratis', hourly_rate: null }]).amount).toBe(0)
   })
 })
+
+describe('summarize with adjustments of the billable unit', () => {
+  // Website 3:30 h (210 min at 95.00), Wartung 1:30 h (90 min at 80.00)
+  const adjustment = (projectId, minutes, amount) => ({ projectId, minutes, amount })
+
+  test('adds the minutes and the amount of the adjustment to its project', () => {
+    // Website 210 -> 240 (+30 min, 47.50), Wartung 90 -> 120 (+30 min, 40.00)
+    const summary = summarize(entries, projects, [adjustment(7, 30, '47.50'), adjustment(8, 30, '40.00')])
+
+    expect(summary.minutes).toBe(360)
+    expect(summary.amount).toBeCloseTo(4 * 95 + 2 * 80, 10)
+    expect(summary.projects.map((p) => [p.project.name, p.minutes, p.amount])).toEqual([['Website', 240, 380], ['Wartung', 120, 160]])
+  })
+
+  test('does not change the number of entries', () => {
+    expect(summarize(entries, projects, [adjustment(7, 30, '47.50')]).count).toBe(2)
+  })
+
+  test('is as before without adjustments, with an empty list and with one of another project', () => {
+    const plain = summarize(entries, projects)
+
+    expect(summarize(entries, projects, [])).toEqual(plain)
+    expect(summarize(entries, projects, [adjustment(99, 30, '10.00')])).toEqual(plain)
+    expect(summarize(entries, projects, undefined)).toEqual(plain)
+  })
+
+  test('adds a cent-only adjustment to the amount and leaves the minutes', () => {
+    const summary = summarize(entries, projects, [adjustment(7, 0, '0.01')])
+
+    expect(summary.minutes).toBe(300)
+    expect(summary.amount).toBeCloseTo(3.5 * 95 + 1.5 * 80 + 0.01, 10)
+  })
+
+  test('takes a negative cent adjustment off the amount', () => {
+    expect(summarize(entries, projects, [adjustment(8, 0, '-0.01')]).amount).toBeCloseTo(3.5 * 95 + 1.5 * 80 - 0.01, 10)
+  })
+
+  test('counts the adjustment on top of billed hours (the rounding of entries comes first)', () => {
+    const rounded = [{ id: 1, project_id: 7, start_time: '2026-09-21T09:00:00', end_time: '2026-09-21T09:20:00', billed_hours: '0.50', billed_amount: '47.50' }]
+
+    const summary = summarize(rounded, projects, [adjustment(7, 30, '47.50')])
+
+    expect(summary.projects[0]).toMatchObject({ minutes: 60, amount: 95 })
+  })
+})

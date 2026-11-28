@@ -47,6 +47,21 @@ describe('api', () => {
     expect(fetch.mock.calls[0][1]).toEqual({ credentials: 'include', method: 'GET' })
   })
 
+  test('asks for what the billable unit adds to the month of a customer, in the browser\'s time zone', async () => {
+    const fetch = mockFetch(200, { unit: 60, adjustments: [] })
+
+    await expect(api.getCustomerBilling(3, { month: 9, year: 2026 })).resolves.toEqual({ unit: 60, adjustments: [] })
+
+    expect(fetch.mock.calls[0][0]).toMatch(/\/time-entries\/customer\/3\/billing\?month=9&year=2026&tz=Europe%2FBerlin$/)
+    expect(fetch.mock.calls[0][1]).toEqual({ credentials: 'include', method: 'GET' })
+  })
+
+  test('getCustomerBilling throws an ApiError for an unknown customer', async () => {
+    mockFetch(404, { error: 'Customer not found' })
+
+    await expect(api.getCustomerBilling(99, { month: 9, year: 2026 })).rejects.toMatchObject({ status: 404 })
+  })
+
   test('asks for the running entry', async () => {
     const fetch = mockFetch(200, null)
     await expect(api.getActiveEntry()).resolves.toBeNull()

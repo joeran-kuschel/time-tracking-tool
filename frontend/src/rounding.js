@@ -42,3 +42,20 @@ export function roundingOfEntries(entries) {
   if (rules.size === 1) return JSON.parse([...rules][0])
   return { mixed: true }
 }
+
+// The billable unit the server applied to the figures made of a list of entries: the unit in minutes when all counted entries
+// share one, { mixed: true } when customers differ, 0 when none applies. Each entry carries billed_unit (see the backend's
+// utils/billableUnit.js); only finished entries are counted, like the figures. Without the field nothing counts.
+export function billableUnitOfEntries(entries) {
+  const units = new Set()
+  for (const entry of entries ?? []) {
+    if (entry.end_time && 'billed_unit' in entry) units.add(entry.billed_unit ?? 0)
+  }
+  if (units.size === 0) return 0
+  return units.size === 1 ? [...units][0] : { mixed: true }
+}
+
+const MIXED_UNIT = msg`Billable unit differs by customer.`
+
+// The sentence under billing figures that name the unit: the unit's own sentence, or the one for differing units; null for none
+export const billableUnitNoteOf = (unit) => (unit?.mixed ? MIXED_UNIT : billableUnitNote(unit))

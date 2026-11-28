@@ -10,7 +10,7 @@ import { switchLocale } from '@/i18n'
 vi.mock('@/api', async (importOriginal) => ({
   ...(await importOriginal()),
   api: {
-    getCustomers: vi.fn(), getActiveEntry: vi.fn(), getTasks: vi.fn(), getProjects: vi.fn(), getCustomerTimeEntries: vi.fn(),
+    getCustomers: vi.fn(), getActiveEntry: vi.fn(), getTasks: vi.fn(), getProjects: vi.fn(), getCustomerTimeEntries: vi.fn(), getCustomerBilling: vi.fn(),
     archiveCustomer: vi.fn(), unarchiveCustomer: vi.fn(), archiveProject: vi.fn(), unarchiveProject: vi.fn(),
     getDashboard: vi.fn(), getSettings: vi.fn(), getLogo: vi.fn(), createTimeEntry: vi.fn(), resumeTimeEntry: vi.fn(),
   },
@@ -42,6 +42,7 @@ beforeEach(() => {
   api.getLogo.mockRejectedValue(new ApiError(404, 'No logo stored'))
   api.getProjects.mockResolvedValue([website, old])
   api.getCustomerTimeEntries.mockResolvedValue([entryOf(1, 7, 'Website'), entryOf(2, 8, 'Relaunch')])
+  api.getCustomerBilling.mockResolvedValue({ unit: 0, adjustments: [] })
 })
 
 describe('archived customers and projects on the Time tracking page', () => {

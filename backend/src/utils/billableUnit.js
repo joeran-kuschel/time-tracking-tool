@@ -18,6 +18,14 @@ const unitOfCustomer = (customer, globalUnit) => customer?.billable_unit_minutes
 // The unit that applies to an entry: the one of its customer (the entry queries add customer_billable_unit_minutes)
 const unitOfEntry = (entry, globalUnit) => entry.customer_billable_unit_minutes ?? globalUnit ?? 0;
 
+// The entries with billed_unit added, the unit that applies to each one (0 for none), so the client's notes under its billing
+// figures name the unit that was really applied (like billed_rule for the rounding). Entries are returned as they are when no
+// unit applies to any of them.
+function withBilledUnit(entries, globalUnit) {
+  if (!(globalUnit > 0) && !entries.some((entry) => entry.customer_billable_unit_minutes != null)) return entries;
+  return entries.map((entry) => ({ ...entry, billed_unit: unitOfEntry(entry, globalUnit) }));
+}
+
 // The sentence that names the unit, e.g. "Monthly hours of each project rounded up to full hours.", or null without a unit
 // (translate right after activateLocale, see src/i18n.js)
 function unitNote(unit) {
@@ -33,4 +41,4 @@ function adjustmentLabel(unit) {
   return null;
 }
 
-module.exports = { unitNote, adjustmentLabel, BILLABLE_UNITS, roundUpToUnit, unitOfCustomer, unitOfEntry };
+module.exports = { withBilledUnit, unitNote, adjustmentLabel, BILLABLE_UNITS, roundUpToUnit, unitOfCustomer, unitOfEntry };

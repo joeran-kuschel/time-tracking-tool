@@ -23,3 +23,9 @@ test('serves the entries of a customer', () => {
 
   expect(route.route.methods.get).toBe(true);
 });
+
+test('serves the billing of a customer\'s month', () => {
+  const route = router.stack.find((layer) => layer.route?.path === '/customer/:customerId/billing');
+
+  expect(route.route.methods.get).toBe(true);
+});

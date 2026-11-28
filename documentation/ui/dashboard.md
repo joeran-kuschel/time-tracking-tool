@@ -47,6 +47,10 @@ Without any project, the card asks to add a customer and a project on the Time t
 
 Running entries count 0 hours everywhere, as in the rest of the app.
 
+## Billable unit
+
+With a **smallest billable unit** ([Settings](settings.md), or the customer's own) the hours of each project in the month are rounded up to it, so the **billing figures** include that rounding and equal the [reports](reports.md#billable-unit): the **billable amount**, **By customer** and the **Billing** table (hours and amount). The server sends what the unit adds to each project of the month (`adjustments`) and the Dashboard adds it to the sums; the cards name the unit under their headings (*Monthly hours of each project rounded up to full hours.*, German: *Monatsstunden je Projekt auf volle Stunden aufgerundet.*), or *Billable unit differs by customer.* when customers differ. The **tracked time** stays exact, and so does the hours chart: a monthly rounding cannot be put on a day, so its billed view only has the rounding of single entries, and a line under it says *The monthly rounding to the billable unit is not included.* (German: *Die monatliche Rundung auf die abrechenbare Einheit ist nicht enthalten.*). Without a unit nothing changes.
+
 ## Rounded hours
 
 With a rounding rule ([Settings](settings.md): *Round time entries*), the **billing figures** use the rounded hours of

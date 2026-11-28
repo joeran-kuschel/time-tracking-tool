@@ -4,6 +4,7 @@ import { Trans, useLingui } from '@lingui/react/macro'
 import { formatAmount } from '../format'
 import { inMonth, summarize } from '../summary'
 import RoundingNote from './RoundingNote'
+import UnitNote from './UnitNote'
 import { reportPath } from '../routes'
 import Duration from './Duration'
 import ShareOfTotal from './ShareOfTotal'
@@ -11,11 +12,15 @@ import { ui } from '../ui'
 
 // The current month of a customer: time, billable amount (time × hourly rate), entries and hours per project.
 // Running entries don't count yet. The link opens the customer's report. The hours are the billed ones: rounded when
-// there is a rounding rule (rounding: { minutes, direction }), which a note says; the entry list below stays exact.
-function MonthSummary({ customerId, entries, projects, now = new Date(), rounding }) {
+// there is a rounding rule (rounding: { minutes, direction }) or a billable unit (billing: { unit, adjustments } of
+// GET /api/time-entries/customer/:id/billing), which notes say; the entry list below stays exact.
+function MonthSummary({ customerId, entries, projects, now = new Date(), rounding, billing = { unit: 0, adjustments: [] } }) {
   const { i18n } = useLingui()
   const headingId = useId()
-  const summary = summarize(entries.filter((e) => inMonth(e, now)), projects)
+  // The adjustments are those of the month they were loaded for (billing.month and billing.year, when given): in another month
+  // (the page stayed open over midnight) they do not apply until the page loads them again
+  const sameMonth = billing.month === undefined || (billing.month === now.getMonth() + 1 && billing.year === now.getFullYear())
+  const summary = summarize(entries.filter((e) => inMonth(e, now)), projects, sameMonth ? billing.adjustments : [])
   const month = i18n.date(now, { month: 'long', year: 'numeric' })
 
   const figures = [
@@ -34,6 +39,7 @@ function MonthSummary({ customerId, entries, projects, now = new Date(), roundin
       </div>
 
       <RoundingNote rounding={rounding} className="-mt-2 text-sm text-muted" />
+      <UnitNote unit={billing.unit} className="-mt-2 text-sm text-muted" />
 
       <dl className="flex flex-wrap gap-x-8 gap-y-4">
         {figures.map((figure, index) => (

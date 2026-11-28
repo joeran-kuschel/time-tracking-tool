@@ -32,7 +32,7 @@ screens the sidebar sits above the main area (see [Design](design.md)).
   its own rule shows it under the name (*Rounding: Quarter hour (15 minutes), Up*); a customer on the global setting
   shows nothing. The rule applies to the customer's reports, the Dashboard and the month summary; the entries below stay
   exact. Details: [Customers API](../backend/customers.md#rounding-rule).
-- **Smallest billable unit** (German: *Kleinste abrechenbare Einheit*) is a select after **Rounding**: **Use the global setting** (default), **No minimum**, **Half hour (0.5 hours)** or **1 hour**. The customer's choice wins over the [setting](settings.md), so one customer can be billed in full hours while another one is billed exactly, and **No minimum** switches the unit off for this customer. A customer with its own unit shows it under the name (*Billable unit: 1 hour*, German: *Abrechenbare Einheit: 1 Stunde*). It applies to the customer's [reports](reports.md#billable-unit), PDF and CSV and to the list of reports; invoices use it too; the Dashboard and the month summary do not yet. Details: [Customers API](../backend/customers.md#billable-unit).
+- **Smallest billable unit** (German: *Kleinste abrechenbare Einheit*) is a select after **Rounding**: **Use the global setting** (default), **No minimum**, **Half hour (0.5 hours)** or **1 hour**. The customer's choice wins over the [setting](settings.md), so one customer can be billed in full hours while another one is billed exactly, and **No minimum** switches the unit off for this customer. A customer with its own unit shows it under the name (*Billable unit: 1 hour*, German: *Abrechenbare Einheit: 1 Stunde*). It applies to the customer's [reports](reports.md#billable-unit), PDF and CSV and to the list of reports; invoices, the Dashboard's billing figures and the month summary use it too. Details: [Customers API](../backend/customers.md#billable-unit).
 - **Report language** (German: *Berichtssprache*) is a second select in the customer form: **Same as the app** (default;
   German: *Wie die App*), **German** or **English**. It sets the language of the customer's PDF and CSV files, so a
   freelancer with German and English customers does not have to switch the app before each download; the app and the
@@ -98,6 +98,8 @@ With a rounding rule ([Settings](settings.md): *Round time entries*) the summary
 the month, and a note under the month names the rule the entries were rounded with (*Hours rounded up to quarter
 hours.*), so it always matches the figures. The entries below stay exact: their
 times, hours and totals are the tracked time. Without a rounding rule nothing changes.
+
+With a **smallest billable unit** ([Settings](settings.md), or the customer's own, see [Customers](#customers)) the summary also includes what the unit adds to the hours of each project in the month, so its hours and amount equal the [report](reports.md#billable-unit), and a note under the month names the unit (*Monthly hours of each project rounded up to full hours.*). The page asks the server for it next to the entries (`GET /api/time-entries/customer/:id/billing`, see [Time entries API](../backend/time-entries.md)) and loads it again whenever it reloads the entries. The entries below stay exact.
 
 ## Add dialogs
 

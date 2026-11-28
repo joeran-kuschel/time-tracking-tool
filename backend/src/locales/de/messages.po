@@ -120,12 +120,12 @@ msgid "invoice.number"
 msgstr "Rechnungsnummer: {number}"
 
 #. js-lingui-explicit-id
-#: src/utils/billableUnit.js:25
+#: src/utils/billableUnit.js:33
 msgid "report.unit.60"
 msgstr "Monatsstunden je Projekt auf volle Stunden aufgerundet."
 
 #. js-lingui-explicit-id
-#: src/utils/billableUnit.js:24
+#: src/utils/billableUnit.js:32
 msgid "report.unit.30"
 msgstr "Monatsstunden je Projekt auf halbe Stunden aufgerundet."
 
@@ -162,12 +162,12 @@ msgid "export.rate"
 msgstr "Stundensatz (EUR/h)"
 
 #. js-lingui-explicit-id
-#: src/utils/billableUnit.js:31
+#: src/utils/billableUnit.js:39
 msgid "report.adjustment.30"
 msgstr "Aufrundung auf 0,5 Stunden"
 
 #. js-lingui-explicit-id
-#: src/utils/billableUnit.js:32
+#: src/utils/billableUnit.js:40
 msgid "report.adjustment.60"
 msgstr "Aufrundung auf 1 Stunde"
 
