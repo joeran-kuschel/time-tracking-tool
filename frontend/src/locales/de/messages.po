@@ -31,7 +31,7 @@ msgid "{0, plural, one {# entry} other {# entries}}"
 msgstr "{0, plural, one {# Eintrag} other {# Einträge}}"
 
 #. placeholder {0}: chips.length
-#: src/components/EntryFilters.jsx:104
+#: src/components/EntryFilters.jsx:114
 msgid "{0, plural, one {# filter active} other {# filters active}}"
 msgstr "{0, plural, one {# Filter aktiv} other {# Filter aktiv}}"
 
@@ -134,7 +134,7 @@ msgstr "Für einen der Einträge läuft ein Timer. Stoppe ihn zuerst."
 msgid "Actions"
 msgstr "Aktionen"
 
-#: src/components/EntryFilters.jsx:106
+#: src/components/EntryFilters.jsx:116
 msgid "Active filters"
 msgstr "Aktive Filter"
 
@@ -163,16 +163,20 @@ msgstr "Adresse für Rechnungen (optional)"
 msgid "Adds a sentence such as \"Hours rounded up to quarter hours.\" to the Reports page and the PDF."
 msgstr "Fügt der Berichte-Seite und dem PDF einen Satz hinzu, z. B. \"Stunden auf Viertelstunden aufgerundet.\""
 
-#: src/components/EntryFilters.jsx:145
+#: src/components/EntryFilters.jsx:155
 #: src/pages/ReportList.jsx:136
 msgid "All customers"
 msgstr "Alle Kunden"
+
+#: src/components/EntryFilters.jsx:27
+msgid "All entries"
+msgstr "Alle Einträge"
 
 #: src/pages/ReportList.jsx:148
 msgid "All months"
 msgstr "Alle Monate"
 
-#: src/components/EntryFilters.jsx:159
+#: src/components/EntryFilters.jsx:169
 #: src/pages/TimeTracking.jsx:462
 msgid "All projects"
 msgstr "Alle Projekte"
@@ -246,6 +250,10 @@ msgstr "Vor {month}: {rateText}"
 msgid "Besides the placeholders, use only letters, digits and . _ / - and spaces."
 msgstr "Verwende außer den Platzhaltern nur Buchstaben, Ziffern und . _ / - sowie Leerzeichen."
 
+#: src/components/EntryFilters.jsx:28
+msgid "Billable"
+msgstr "Abrechenbar"
+
 #: src/components/MonthSummary.jsx:28
 msgid "Billable amount"
 msgstr "Abrechenbarer Betrag"
@@ -274,9 +282,17 @@ msgstr "Abrechenbare Stunden pro Tag, {monthName}"
 msgid "Billed hours per week, {monthName}"
 msgstr "Abrechenbare Stunden pro Woche, {monthName}"
 
+#: src/components/EntryFilters.jsx:175
+msgid "Billing"
+msgstr "Abrechnung"
+
 #: src/components/dashboard/BillingTable.jsx:40
 msgid "Billing · {monthName}"
 msgstr "Abrechnung · {monthName}"
+
+#: src/components/EntryFilters.jsx:67
+msgid "Billing: {billingName}"
+msgstr "Abrechnung: {billingName}"
 
 #: src/pages/TimeTracking.jsx:354
 msgid "Budget in € (optional)"
@@ -304,7 +320,7 @@ msgstr "Kalender"
 
 #: src/components/ConfirmAction.jsx:32
 #: src/components/ConfirmDelete.jsx:30
-#: src/components/RecordForm.jsx:89
+#: src/components/RecordForm.jsx:99
 #: src/components/SetTaskForm.jsx:58
 msgid "Cancel"
 msgstr "Abbrechen"
@@ -369,7 +385,7 @@ msgid "Custom"
 msgstr "Benutzerdefiniert"
 
 #: src/components/dashboard/BillingTable.jsx:51
-#: src/components/EntryFilters.jsx:138
+#: src/components/EntryFilters.jsx:148
 #: src/components/EntryResults.jsx:49
 #: src/components/invoices/InvoiceList.jsx:39
 #: src/pages/Invoices.jsx:206
@@ -403,7 +419,7 @@ msgstr "Kunde konnte nicht wiederhergestellt werden."
 msgid "Customer could not be saved."
 msgstr "Kunde konnte nicht gespeichert werden."
 
-#: src/components/EntryFilters.jsx:56
+#: src/components/EntryFilters.jsx:65
 msgid "Customer: {customerName}"
 msgstr "Kunde: {customerName}"
 
@@ -430,7 +446,7 @@ msgid "Dashboard could not be loaded."
 msgstr "Dashboard konnte nicht geladen werden."
 
 #: src/components/EntriesList.jsx:114
-#: src/components/EntryForm.jsx:40
+#: src/components/EntryForm.jsx:41
 #: src/components/EntryResults.jsx:49
 #: src/components/invoices/InvoiceList.jsx:38
 #: src/pages/Reports.jsx:350
@@ -486,8 +502,8 @@ msgstr "Eintrag vom {start} löschen?"
 msgid "Description"
 msgstr "Beschreibung"
 
-#: src/components/EntryForm.jsx:44
-#: src/components/Timer.jsx:97
+#: src/components/EntryForm.jsx:45
+#: src/components/Timer.jsx:99
 msgid "Description (optional)"
 msgstr "Beschreibung (optional)"
 
@@ -560,15 +576,15 @@ msgstr "E-Mail (optional)"
 msgid "Email address"
 msgstr "E-Mail-Adresse"
 
-#: src/components/EntryForm.jsx:42
+#: src/components/EntryForm.jsx:43
 msgid "End"
 msgstr "Ende"
 
-#: src/components/EntryForm.jsx:42
+#: src/components/EntryForm.jsx:43
 msgid "End (next day)"
 msgstr "Ende (nächster Tag)"
 
-#: src/components/EntryForm.jsx:49
+#: src/components/EntryForm.jsx:51
 msgid "End must be after start."
 msgstr "Das Ende muss nach dem Start liegen."
 
@@ -628,11 +644,11 @@ msgstr "Einträge für {scope}, die an diesen Tagen beginnen."
 msgid "Export CSV"
 msgstr "CSV exportieren"
 
-#: src/components/EntryFilters.jsx:81
+#: src/components/EntryFilters.jsx:91
 msgid "Filter entries"
 msgstr "Einträge filtern"
 
-#: src/components/EntryFilters.jsx:95
+#: src/components/EntryFilters.jsx:105
 msgid "Filters"
 msgstr "Filter"
 
@@ -644,7 +660,7 @@ msgstr "Erster Tag der Woche"
 msgid "For example your IBAN, BIC and the bank. Up to 4 lines."
 msgstr "Zum Beispiel deine IBAN, BIC und die Bank. Bis zu 4 Zeilen."
 
-#: src/components/EntryFilters.jsx:184
+#: src/components/EntryFilters.jsx:201
 #: src/components/ExportForm.jsx:12
 #: src/pages/Invoices.jsx:213
 msgid "From"
@@ -973,7 +989,7 @@ msgstr "Noch keine Einträge"
 msgid "No entries yet."
 msgstr "Noch keine Einträge."
 
-#: src/components/EntryFilters.jsx:100
+#: src/components/EntryFilters.jsx:110
 msgid "No filters active"
 msgstr "Keine Filter aktiv"
 
@@ -1003,6 +1019,13 @@ msgstr "In diesem Monat ist noch keine Zeit erfasst."
 #: src/components/invoices/InvoicePreview.jsx:102
 msgid "No VAT is charged under section 19 of the German VAT Act (UStG)."
 msgstr "Gemäß § 19 UStG wird keine Umsatzsteuer berechnet."
+
+#: src/components/EntryFilters.jsx:29
+#: src/components/EntryForm.jsx:46
+#: src/components/EntryText.jsx:16
+#: src/components/Timer.jsx:119
+msgid "Not billable"
+msgstr "Nicht abrechenbar"
 
 #: src/pages/Settings.jsx:173
 msgid "Nothing has changed."
@@ -1057,12 +1080,12 @@ msgstr "Passwort"
 msgid "PDF could not be downloaded."
 msgstr "PDF konnte nicht heruntergeladen werden."
 
-#: src/components/EntryFilters.jsx:172
+#: src/components/EntryFilters.jsx:189
 #: src/components/invoices/InvoiceList.jsx:40
 msgid "Period"
 msgstr "Zeitraum"
 
-#: src/components/EntryFilters.jsx:58
+#: src/components/EntryFilters.jsx:68
 msgid "Period: {periodName}"
 msgstr "Zeitraum: {periodName}"
 
@@ -1094,8 +1117,8 @@ msgstr "PDF ansehen für {customerName} (öffnet in einem neuen Tab)"
 msgid "Previous month"
 msgstr "Vorheriger Monat"
 
-#: src/components/EntryFilters.jsx:151
-#: src/components/EntryForm.jsx:39
+#: src/components/EntryFilters.jsx:161
+#: src/components/EntryForm.jsx:40
 #: src/components/EntryResults.jsx:49
 #: src/components/invoices/InvoicePreview.jsx:66
 #: src/pages/Reports.jsx:351
@@ -1122,7 +1145,7 @@ msgstr "Projekt konnte nicht wiederhergestellt werden."
 msgid "Project could not be saved."
 msgstr "Projekt konnte nicht gespeichert werden."
 
-#: src/components/EntryFilters.jsx:57
+#: src/components/EntryFilters.jsx:66
 msgid "Project: {projectName}"
 msgstr "Projekt: {projectName}"
 
@@ -1170,7 +1193,7 @@ msgstr "Letzte Einträge"
 msgid "Regular, with VAT"
 msgstr "Regulär, mit Umsatzsteuer"
 
-#: src/components/EntryFilters.jsx:109
+#: src/components/EntryFilters.jsx:119
 msgid "Remove filter: {label}"
 msgstr "Filter entfernen: {label}"
 
@@ -1212,7 +1235,7 @@ msgstr "Berichte konnten nicht geladen werden."
 msgid "Reports sent for {lastMonthName}"
 msgstr "Abrechnungen für {lastMonthName} verschickt"
 
-#: src/components/EntryFilters.jsx:117
+#: src/components/EntryFilters.jsx:127
 #: src/pages/ReportList.jsx:163
 msgid "Reset filters"
 msgstr "Filter zurücksetzen"
@@ -1274,7 +1297,7 @@ msgstr "Rundung: {customerRounding}"
 msgid "running"
 msgstr "läuft"
 
-#: src/components/Timer.jsx:64
+#: src/components/Timer.jsx:66
 msgid "Running since {since}"
 msgstr "Läuft seit {since}"
 
@@ -1303,11 +1326,11 @@ msgstr "Speichern"
 msgid "Saved {savedDuration} to {savedProject}."
 msgstr "{savedDuration} für {savedProject} gespeichert."
 
-#: src/components/EntryFilters.jsx:125
+#: src/components/EntryFilters.jsx:135
 msgid "Search in task and description"
 msgstr "In Aufgabe und Beschreibung suchen"
 
-#: src/components/EntryFilters.jsx:55
+#: src/components/EntryFilters.jsx:64
 msgid "Search: {query}"
 msgstr "Suche: {query}"
 
@@ -1326,7 +1349,7 @@ msgstr "Wähle einen Kunden"
 msgid "Select a customer to prepare an invoice."
 msgstr "Wähle einen Kunden, um eine Rechnung vorzubereiten."
 
-#: src/components/Timer.jsx:111
+#: src/components/Timer.jsx:124
 msgid "Select a project to start the timer."
 msgstr "Wähle ein Projekt, um den Timer zu starten."
 
@@ -1423,16 +1446,16 @@ msgstr "Kleinste abrechenbare Einheit"
 msgid "Something the invoice needs is missing. The list above shows what."
 msgstr "Es fehlt etwas, das die Rechnung braucht. Die Liste oben zeigt, was."
 
-#: src/components/EntryFilters.jsx:165
+#: src/components/EntryFilters.jsx:182
 msgid "Sort"
 msgstr "Sortierung"
 
-#: src/components/EntryFilters.jsx:59
+#: src/components/EntryFilters.jsx:69
 msgid "Sort: {sortName}"
 msgstr "Sortierung: {sortName}"
 
-#: src/components/EntryForm.jsx:41
-#: src/components/Timer.jsx:130
+#: src/components/EntryForm.jsx:42
+#: src/components/Timer.jsx:143
 msgid "Start"
 msgstr "Start"
 
@@ -1448,7 +1471,7 @@ msgstr "Status dieses Berichts"
 msgid "Status saved: {savedLabel}."
 msgstr "Status gespeichert: {savedLabel}."
 
-#: src/components/Timer.jsx:135
+#: src/components/Timer.jsx:148
 msgid "Stop"
 msgstr "Stop"
 
@@ -1474,8 +1497,8 @@ msgstr "Sonntag"
 msgid "Task"
 msgstr "Aufgabe"
 
-#: src/components/EntryForm.jsx:43
-#: src/components/Timer.jsx:78
+#: src/components/EntryForm.jsx:44
+#: src/components/Timer.jsx:80
 msgid "Task (optional)"
 msgstr "Aufgabe (optional)"
 
@@ -1525,7 +1548,7 @@ msgstr "Der Kunde hat keine Adresse."
 msgid "The Dashboard and the period choices This week and Last week on the Entries page start their weeks on this day. Months and reports stay calendar months."
 msgstr "Das Dashboard und die Zeiträume „Diese Woche“ und „Letzte Woche“ auf der Seite „Einträge“ beginnen ihre Wochen an diesem Tag. Monate und Berichte bleiben Kalendermonate."
 
-#: src/components/EntryFilters.jsx:211
+#: src/components/EntryFilters.jsx:228
 msgid "The end date must not be before the start date"
 msgstr "Das Enddatum darf nicht vor dem Startdatum liegen."
 
@@ -1640,7 +1663,7 @@ msgstr "Der Server ist nicht erreichbar."
 msgid "The task could not be set."
 msgstr "Die Aufgabe konnte nicht gesetzt werden."
 
-#: src/components/Timer.jsx:117
+#: src/components/Timer.jsx:130
 msgid "The timer is running for {trackedProject}. Stop it to start {selectedProject}."
 msgstr "Der Timer läuft für {trackedProject}. Stoppe ihn, um {selectedProject} zu starten."
 
@@ -1704,7 +1727,7 @@ msgstr "Dieses Projekt ist archiviert. Stelle es zuerst wieder her."
 msgid "This project is archived. Restore it to track time again."
 msgstr "Dieses Projekt ist archiviert. Stelle es wieder her, um wieder Zeit zu erfassen."
 
-#: src/components/Timer.jsx:111
+#: src/components/Timer.jsx:124
 msgid "This project or its customer is archived. Restore it to start the timer."
 msgstr "Dieses Projekt oder sein Kunde ist archiviert. Stelle es wieder her, um den Timer zu starten."
 
@@ -1743,7 +1766,7 @@ msgid "Time tracking"
 msgstr "Zeiterfassung"
 
 #: src/components/dashboard/TrackTimeCard.jsx:110
-#: src/components/Timer.jsx:60
+#: src/components/Timer.jsx:62
 msgid "Timer"
 msgstr "Timer"
 
@@ -1767,7 +1790,7 @@ msgstr "Timer gestartet für {announcedProject}"
 msgid "Timer stopped"
 msgstr "Timer gestoppt"
 
-#: src/components/EntryFilters.jsx:197
+#: src/components/EntryFilters.jsx:214
 #: src/pages/Invoices.jsx:217
 msgid "To"
 msgstr "Bis"

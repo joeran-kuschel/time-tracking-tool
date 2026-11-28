@@ -29,7 +29,8 @@ class ReportStatus {
     return result.rows;
   }
 
-  // Every customer with time entries in the month, with the status of its report, ordered by name.
+  // Every customer with billable time entries in the month (a report has no others, see utils/billable.js), with the status of its
+  // report, ordered by name.
   // range: the month as { from, to } in the user's time zone (monthRange in utils/period.js)
   static async forMonth(year, month, { from, to }) {
     const result = await pool.query(
@@ -38,7 +39,7 @@ class ReportStatus {
        JOIN projects p ON p.customer_id = c.id
        JOIN time_entries te ON te.project_id = p.id
        LEFT JOIN report_status rs ON rs.customer_id = c.id AND rs.year = $1 AND rs.month = $2
-       WHERE te.start_time >= $3 AND te.start_time < $4
+       WHERE te.start_time >= $3 AND te.start_time < $4 AND te.billable
        ORDER BY customer_name`,
       [year, month, from, to]
     );

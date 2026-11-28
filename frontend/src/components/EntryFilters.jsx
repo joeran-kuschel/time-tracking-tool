@@ -22,6 +22,14 @@ const sortLabels = {
   oldest: msg`Oldest first`,
 }
 
+// The values are what the search takes (billable=1 or 0); an array, because an object would put its number keys first
+const billingChoices = [
+  ['', msg`All entries`],
+  ['1', msg`Billable`],
+  ['0', msg`Not billable`],
+]
+const billingLabels = Object.fromEntries(billingChoices)
+
 const chipButton = 'inline-flex min-h-[2.75rem] items-center gap-1.5 rounded-full border border-line-strong bg-surface px-3 text-sm hover:bg-paper'
 
 // The filter form of the Entries page, which can be collapsed. Collapsed, the header row still shows the active
@@ -47,6 +55,7 @@ function EntryFilters({ filters, customers, projects, firstDay, onChange, onSear
     ? `${filters.from ? day(filters.from) : '…'} – ${filters.to ? day(filters.to) : '…'}`
     : i18n._(presetLabels[filters.preset])
   const sortName = i18n._(sortLabels[filters.sort])
+  const billingName = filters.billable ? i18n._(billingLabels[filters.billable]) : ''
 
   const query = filters.q.trim()
 
@@ -55,6 +64,7 @@ function EntryFilters({ filters, customers, projects, firstDay, onChange, onSear
     query && { key: 'q', label: t`Search: ${query}`, clear: { q: '' } },
     customerName && { key: 'customer', label: t`Customer: ${customerName}`, clear: { customerId: '', projectId: '' } },
     projectName && { key: 'project', label: t`Project: ${projectName}`, clear: { projectId: '' } },
+    filters.billable && { key: 'billing', label: t`Billing: ${billingName}`, clear: { billable: '' } },
     filters.preset !== 'any' && { key: 'period', label: t`Period: ${periodName}`, clear: { preset: 'any', from: '', to: '' } },
     filters.sort !== 'newest' && { key: 'sort', label: t`Sort: ${sortName}`, clear: { sort: 'newest' } },
   ].filter(Boolean)
@@ -158,6 +168,13 @@ function EntryFilters({ filters, customers, projects, firstDay, onChange, onSear
           >
             <option value="">{t`All projects`}</option>
             <ArchivableOptions records={projects} />
+          </select>
+        </div>
+
+        <div>
+          <label htmlFor={`${fieldId}-billing`} className={ui.label}><Trans>Billing</Trans></label>
+          <select id={`${fieldId}-billing`} value={filters.billable} onChange={(e) => onChange({ billable: e.target.value })} className={ui.select}>
+            {billingChoices.map(([value, label]) => <option key={value} value={value}>{i18n._(label)}</option>)}
           </select>
         </div>
 

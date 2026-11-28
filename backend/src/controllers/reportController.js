@@ -9,6 +9,7 @@ const { parseMonth, parseTimeZone, monthRange, dayRange } = require('../utils/pe
 const { isDate, isId } = require('../utils/entryFilter');
 const { generateReportPDF, reportFileName } = require('../utils/pdfGenerator');
 const { reportRows } = require('../utils/reportRows');
+const { billableOnly } = require('../utils/billable');
 const { toCsv } = require('../utils/csv');
 const { activateLocale } = require('../i18n');
 const { reportAmounts, decimal, CURRENCY } = require('../utils/amounts');
@@ -110,10 +111,12 @@ async function loadReport(req, res, { freePeriod = false } = {}) {
     return null;
   }
 
-  const [stored, { rounding, billableUnit, showRoundingNote, sender }] = await Promise.all([
+  const [loaded, { rounding, billableUnit, showRoundingNote, sender }] = await Promise.all([
     TimeEntry.getByCustomerIdInRange(customerId, period.range, period.timeZone, ...(projectId === undefined ? [] : [Number(projectId)])),
     roundingSettings(),
   ]);
+  // Time that is not billed is not part of a report
+  const stored = billableOnly(loaded);
   if (stored.length === 0) {
     res.status(404).json({ error: `No time entries found for the specified ${period.from ? 'period' : 'month'}` });
     return null;
@@ -182,10 +185,11 @@ exports.exportAllCsv = async (req, res) => {
     if (!period) {
       return res.status(400).json(INVALID_PERIOD);
     }
-    const [stored, { rounding, billableUnit }] = await Promise.all([
+    const [loaded, { rounding, billableUnit }] = await Promise.all([
       TimeEntry.getInRange(period.range.from, period.range.to, period.timeZone),
       roundingSettings(),
     ]);
+    const stored = billableOnly(loaded);
     if (stored.length === 0) {
       return res.status(404).json({ error: 'No time entries found for the specified month' });
     }
@@ -253,12 +257,14 @@ exports.getMonthlyReport = async (req, res) => {
     }
 
     const { month, year } = period;
-    const [stored, status, settings, customer] = await Promise.all([
+    const [loaded, status, settings, customer] = await Promise.all([
       TimeEntry.getByCustomerIdInRange(customerId, period.range, period.timeZone),
       ReportStatus.get(customerId, year, month),
       roundingSettings(),
       Customer.getById(customerId),
     ]);
+    // Time that is not billed is not part of a report
+    const stored = billableOnly(loaded);
     // With a rounding rule each entry has billed_hours, and the report names the rule: the customer's own, else the global
     // one (also for a month without entries). An unknown customer gets the global rule.
     const entries = withBilledHours(group ? groupByTask(stored, period.timeZone) : stored, settings.rounding);
@@ -320,7 +326,7 @@ exports.getOverview = async (req, res) => {
       ReportStatus.list(),
       roundingSettings(),
     ]);
-    const reports = reportsOf(entries, rounding, filter.timeZone, billableUnit);
+    const reports = reportsOf(billableOnly(entries), rounding, filter.timeZone, billableUnit);
     const shown = filter.period ? reports.filter((r) => r.year === filter.period.year && r.month === filter.period.month) : reports;
     const statusOf = new Map(statuses.map((s) => [`${s.customer_id}-${s.year}-${s.month}`, s.status]));
     const { limit, offset } = paging;

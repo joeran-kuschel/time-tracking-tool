@@ -892,3 +892,26 @@ describe('Entries: selecting results further', () => {
     expect(screen.queryByText('Aufgabe für 1 Eintrag geändert.')).not.toBeInTheDocument()
   })
 })
+
+describe('Entries: the billing filter', () => {
+  test('sends billable=0 or 1 with the search, and leaves it out for all entries', async () => {
+    renderPage()
+    await screen.findByText('Eintrag 1')
+
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Abrechnung' }), 'Nicht abrechenbar')
+    await waitFor(() => expect(lastQuery()).toEqual({ from: '2026-09-01', to: '2026-09-30', billable: '0', sort: 'newest' }))
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Abrechnung' }), 'Abrechenbar')
+    await waitFor(() => expect(lastQuery().billable).toBe('1'))
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Abrechnung' }), 'Alle Einträge')
+    await waitFor(() => expect(lastQuery()).toEqual({ from: '2026-09-01', to: '2026-09-30', sort: 'newest' }))
+  })
+
+  test('marks a not billable result in words', async () => {
+    api.searchTimeEntries.mockResolvedValue(answer([{ ...entry(1), billable: false }, entry(2)]))
+    renderPage()
+
+    await screen.findByText('Eintrag 1')
+
+    expect(within(screen.getByRole('region', { name: 'Ergebnisse' })).getAllByText('Nicht abrechenbar')).toHaveLength(1)
+  })
+})

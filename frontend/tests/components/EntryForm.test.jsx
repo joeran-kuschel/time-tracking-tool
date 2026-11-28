@@ -73,6 +73,7 @@ describe('EntryForm', () => {
       startTime: fromInputs('2026-09-21', '08:00'),
       endTime: fromInputs('2026-09-21', '09:30'),
       description: 'Konzept',
+      billable: true,
     })
   })
 
@@ -170,5 +171,48 @@ describe('EntryForm', () => {
   test('has no detectable accessibility violations', async () => {
     const { container } = renderForm()
     expect(await axe(container)).toHaveNoViolations()
+  })
+})
+
+describe('EntryForm: time that is not billed', () => {
+  test('has a checkbox Nicht abrechenbar, off for a new entry, and sends billable true', async () => {
+    const onSubmit = vi.fn().mockResolvedValue({ id: 1 })
+    renderForm({ onSubmit })
+
+    expect(screen.getByRole('checkbox', { name: 'Nicht abrechenbar' })).not.toBeChecked()
+    await fill('2026-09-21', '08:00', '09:30')
+    await userEvent.click(screen.getByRole('button', { name: 'Speichern' }))
+
+    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ billable: true }))
+  })
+
+  test('sends billable false when it is ticked', async () => {
+    const onSubmit = vi.fn().mockResolvedValue({ id: 1 })
+    renderForm({ onSubmit })
+
+    await fill('2026-09-21', '08:00', '09:30')
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Nicht abrechenbar' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Speichern' }))
+
+    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ billable: false }))
+  })
+
+  test('opens an entry with its flag, so an edit can switch it either way', async () => {
+    const onSubmit = vi.fn().mockResolvedValue({ id: 1 })
+    const entry = { id: 1, project_id: 7, start_time: '2026-09-21T08:00:00Z', end_time: '2026-09-21T09:30:00Z', billable: false, description: null }
+    renderForm({ entry, onSubmit })
+
+    const box = screen.getByRole('checkbox', { name: 'Nicht abrechenbar' })
+    expect(box).toBeChecked()
+    await userEvent.click(box)
+    await userEvent.click(screen.getByRole('button', { name: 'Speichern' }))
+
+    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ billable: true }))
+  })
+
+  test('an entry without the flag opens as billable', () => {
+    renderForm({ entry: { id: 1, project_id: 7, start_time: '2026-09-21T08:00:00Z', end_time: '2026-09-21T09:30:00Z' } })
+
+    expect(screen.getByRole('checkbox', { name: 'Nicht abrechenbar' })).not.toBeChecked()
   })
 })

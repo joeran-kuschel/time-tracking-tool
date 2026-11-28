@@ -166,6 +166,10 @@ Every finished entry in the list has a checkbox (*Auswählen: Website, Di., 22. 
 - A failed download shows *CSV could not be downloaded.* in the dialog (`role="alert"`) and keeps it open; for a period without entries it adds *There are no entries in this period.*, for dates the server refuses *Check the dates.* The error is gone when the dialog is opened again.
 - The month report on the [Reports page](reports.md) is unchanged; this export has no amounts and no "sum per day and task" choice.
 
+### Time that is not billed
+
+An entry can be **not billable** (German: *Nicht abrechenbar*): tracked, but not billed. The checkbox is in the timer, in **Add time** and in the edit form of an entry; a new entry is billable. A not billable entry says *Not billable* in words after its task and description (a bordered label, never colour or an icon alone) in the lists of this page, the Entries page and the Dashboard's recent entries. It counts 0 in everything that is billed: the month summary and the Dashboard's billing figures, amounts, the [budget](#budget), reports, invoices. The tracked time (the entry lists, *This week*, *This month*) stays exact. It is not in a customer's report, its PDF and CSV, or on an invoice, so a month with only such entries has no report. Resuming keeps the flag. Details: [Time entries API](../backend/time-entries.md#billable).
+
 ### Resuming an entry
 
 **Resume** (*Fortsetzen*), the play button before **Edit** on a finished entry, runs that entry on again as the

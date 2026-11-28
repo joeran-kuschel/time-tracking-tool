@@ -7,6 +7,7 @@ const Settings = require('../models/Settings');
 const Logo = require('../models/Logo');
 const { DEFAULT_LOCALE } = require('../i18n');
 const { roundingRuleOf, withBilledHours } = require('../utils/rounding');
+const { billableOnly } = require('../utils/billable');
 const { unitOfCustomer } = require('../utils/billableUnit');
 const { groupByTask } = require('../utils/tasks');
 const { isId, senderOf, parseInvoiceRequest, buildInvoice, missingDetails, invoiceFileName } = require('../utils/invoicing');
@@ -61,7 +62,9 @@ async function prepare(req, res) {
     res.status(404).json({ error: 'Customer not found' });
     return null;
   }
-  const [stored, settings] = await Promise.all([TimeEntry.getByCustomerIdInRange(customerId, range, timeZone), Settings.get()]);
+  const [loaded, settings] = await Promise.all([TimeEntry.getByCustomerIdInRange(customerId, range, timeZone), Settings.get()]);
+  // Time that is not billed is not on an invoice
+  const stored = billableOnly(loaded);
   // The same hours as a report of the period: the customer's own rounding rule, else the global one
   // With grouped, the entries of one day and task are rounded as one (utils/tasks.js), like the grouped report
   const entries = withBilledHours(grouped ? groupByTask(stored, timeZone) : stored, roundingRuleOf(settings));

@@ -448,3 +448,33 @@ describe('the billable unit (#91): an invoice for a whole month equals the repor
     expect(generateInvoicePDF.mock.calls[0][0].billableUnit).toBe(0);
   });
 });
+
+describe('an invoice and time that is not billed', () => {
+  test('has no line for a not billable entry, and no invoice for a period with only such entries', async () => {
+    await TimeEntry.create(website.id, '2026-02-10T09:00:00Z', '2026-02-10T10:00:00Z', 'berechnet');
+    await TimeEntry.create(advice.id, '2026-02-11T09:00:00Z', '2026-02-11T11:00:00Z', 'intern', null, false);
+
+    const { lines, missing } = (await preview()).json.mock.calls[0][0];
+
+    expect(lines.map((line) => line.name)).toEqual(['Website']);
+    expect(missing).not.toContain('noEntries');
+
+    await mockPool.query("UPDATE time_entries SET billable = FALSE WHERE description = 'berechnet'");
+    const none = (await preview()).json.mock.calls[0][0];
+
+    expect(none.lines).toEqual([]);
+    expect(none.missing).toContain('noEntries');
+  });
+  test('a not billable entry does not make the billable unit round up, also with groupByTask', async () => {
+    await mockPool.query('INSERT INTO settings (id, billable_unit_minutes) VALUES (1, 60) ON CONFLICT (id) DO UPDATE SET billable_unit_minutes = 60');
+    await TimeEntry.create(website.id, '2026-02-10T09:00:00Z', '2026-02-10T10:00:00Z', 'berechnet', 'Fix login');
+    await TimeEntry.create(website.id, '2026-02-10T11:00:00Z', '2026-02-10T11:20:00Z', 'intern', 'Fix login', false);
+
+    const plain = (await preview()).json.mock.calls[0][0];
+    const grouped = (await preview({ groupByTask: true })).json.mock.calls[0][0];
+
+    for (const body of [plain, grouped]) {
+      expect(body.lines.find((line) => line.name === 'Website').minutes).toBe(60);
+    }
+  });
+});

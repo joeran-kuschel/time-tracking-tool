@@ -24,7 +24,7 @@ const SEARCH_ORDER = {
 };
 
 // The WHERE clause and its parameters for a search filter. User input only ever goes into the parameters.
-function searchWhere({ q, customerId, projectId, from, to }) {
+function searchWhere({ q, customerId, projectId, from, to, billable }) {
   const params = [];
   const conditions = [];
   const add = (condition, value) => {
@@ -37,21 +37,23 @@ function searchWhere({ q, customerId, projectId, from, to }) {
   if (projectId) add('p.id = ?', projectId);
   if (from) add('te.start_time >= ?', from);
   if (to) add('te.start_time < ?', to);
+  if (billable !== undefined) add('te.billable = ?', billable);
   return { where: conditions.length ? `WHERE ${conditions.join(' AND ')}` : '', params };
 }
 
 class TimeEntry {
-  // task: the shared name of an activity (utils/tasks.js), already trimmed; undefined or null for none
-  static async create(projectId, startTime, endTime, description, task) {
+  // task: the shared name of an activity (utils/tasks.js), already trimmed; undefined or null for none.
+  // billable: false for time that is tracked but not billed (utils/billable.js); billable by default.
+  static async create(projectId, startTime, endTime, description, task, billable = true) {
     const result = await pool.query(
-      'INSERT INTO time_entries (project_id, start_time, end_time, description, task) VALUES ($1, $2, $3, $4, $5) RETURNING *',
-      [projectId, startTime, endTime, description || null, task || null]
+      'INSERT INTO time_entries (project_id, start_time, end_time, description, task, billable) VALUES ($1, $2, $3, $4, $5, $6) RETURNING *',
+      [projectId, startTime, endTime, description || null, task || null, billable]
     );
     return result.rows[0];
   }
 
   // Fields left out keep their stored value; for the description and the task, '' or null clears it.
-  static async update(id, { startTime, endTime, projectId, description, task }) {
+  static async update(id, { startTime, endTime, projectId, description, task, billable }) {
     const result = await pool.query(
       `UPDATE time_entries
        SET start_time = COALESCE($1::timestamp, start_time),
@@ -59,9 +61,10 @@ class TimeEntry {
            project_id = COALESCE($3::integer, project_id),
            description = CASE WHEN $4::boolean THEN $5 ELSE description END,
            task = CASE WHEN $6::boolean THEN $7 ELSE task END,
+           billable = COALESCE($8::boolean, billable),
            updated_at = CURRENT_TIMESTAMP
-       WHERE id = $8 RETURNING *`,
-      [startTime ?? null, endTime, projectId ?? null, description !== undefined, description || null, task !== undefined, task || null, id]
+       WHERE id = $9 RETURNING *`,
+      [startTime ?? null, endTime, projectId ?? null, description !== undefined, description || null, task !== undefined, task || null, billable ?? null, id]
     );
     return result.rows[0];
   }
@@ -97,7 +100,7 @@ class TimeEntry {
   // (a number) or null for all customers. Lean on purpose: the list groups them by month itself (utils/reportOverview.js).
   static async forOverview(customerId) {
     const result = await pool.query(
-      `SELECT te.start_time, te.end_time, te.project_id, c.id AS customer_id, c.name AS customer_name, ${CUSTOMER_BILLING_OPTIONS}
+      `SELECT te.start_time, te.end_time, te.project_id, te.billable, c.id AS customer_id, c.name AS customer_name, ${CUSTOMER_BILLING_OPTIONS}
        ${PROJECT_AND_CUSTOMER_JOINS}
        WHERE $1::integer IS NULL OR c.id = $1::integer`,
       [customerId]

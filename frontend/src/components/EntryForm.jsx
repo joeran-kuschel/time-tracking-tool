@@ -13,7 +13,7 @@ function daysBetween(start, end) {
 // Form to add or edit a finished time entry: project, date, start, end, task and description.
 // taskSuggestions: the earlier tasks the Task field offers.
 // The form has one date; an edited entry that ends on a later day keeps that offset.
-// onSubmit receives { projectId, startTime, endTime, task, description } as ISO times.
+// onSubmit receives { projectId, startTime, endTime, task, description, billable } as ISO times; the checkbox says the time is not billed.
 function EntryForm({ entry, projects, projectId, legend, submitLabel, onSubmit, onCancel, error, autoFocus, taskSuggestions = [] }) {
   const { t } = useLingui()
   // Never negative: an old entry that ends on the day before its start opens as ending on the start's day
@@ -27,8 +27,9 @@ function EntryForm({ entry, projects, projectId, legend, submitLabel, onSubmit, 
         end: toTimeInput(entry.end_time),
         task: entry.task ?? '',
         description: entry.description ?? '',
+        notBillable: entry.billable === false,
       }
-    : { projectId: String(projectId), date: toDateInput(new Date()), start: '', end: '', task: '', description: '' }
+    : { projectId: String(projectId), date: toDateInput(new Date()), start: '', end: '', task: '', description: '', notBillable: false }
 
   const toTimes = (values) => ({
     startTime: fromInputs(values.date, values.start),
@@ -42,6 +43,7 @@ function EntryForm({ entry, projects, projectId, legend, submitLabel, onSubmit, 
     { name: 'end', label: endDayOffset > 0 ? t`End (next day)` : t`End`, type: 'time', required: true },
     { name: 'task', label: t`Task (optional)`, maxLength: MAX_TASK, suggestions: taskSuggestions },
     { name: 'description', label: t`Description (optional)`, type: 'textarea' },
+    { name: 'notBillable', label: t`Not billable`, type: 'checkbox' },
   ]
 
   const validate = (values) => {
@@ -56,7 +58,7 @@ function EntryForm({ entry, projects, projectId, legend, submitLabel, onSubmit, 
       initialValues={initialValues}
       submitLabel={submitLabel}
       validate={validate}
-      onSubmit={(values) => onSubmit({ projectId: Number(values.projectId), ...toTimes(values), task: values.task, description: values.description })}
+      onSubmit={(values) => onSubmit({ projectId: Number(values.projectId), ...toTimes(values), task: values.task, description: values.description, billable: !values.notBillable })}
       onCancel={onCancel}
       error={error}
       autoFocus={autoFocus}

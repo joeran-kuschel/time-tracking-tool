@@ -30,7 +30,7 @@ describe('the task in timeEntryController.create', () => {
 
     await controller.create({ body: { ...body, task: '  Fix login ' } }, mockResponse());
 
-    expect(TimeEntry.create).toHaveBeenCalledWith(3, '2026-11-24T08:00:00.000Z', '2026-11-24T09:00:00.000Z', 'review', 'Fix login');
+    expect(TimeEntry.create).toHaveBeenCalledWith(3, '2026-11-24T08:00:00.000Z', '2026-11-24T09:00:00.000Z', 'review', 'Fix login', undefined);
   });
 
   test('refuses a task that is not text or too long with 400 and creates nothing', async () => {

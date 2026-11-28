@@ -1235,7 +1235,7 @@ describe('App', () => {
     expect(within(form).getByLabelText('Projekt')).toHaveValue('7')
     await userEvent.click(within(form).getByRole('button', { name: 'Speichern' }))
 
-    expect(api.createTimeEntry).toHaveBeenCalledWith(7, fromInputs('2026-09-21', '08:00'), 'Nachgetragen', fromInputs('2026-09-21', '09:30'), '')
+    expect(api.createTimeEntry).toHaveBeenCalledWith(7, fromInputs('2026-09-21', '08:00'), 'Nachgetragen', fromInputs('2026-09-21', '09:30'), '', true)
     expect(await screen.findByText('Nachgetragen')).toBeInTheDocument()
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Zeit nachtragen' })).toHaveFocus()
@@ -1255,7 +1255,7 @@ describe('App', () => {
     await userEvent.type(field, 'Review')
     await userEvent.click(screen.getByRole('button', { name: 'Start' }))
 
-    expect(api.createTimeEntry).toHaveBeenCalledWith(7, expect.any(String), '', undefined, 'Review')
+    expect(api.createTimeEntry).toHaveBeenCalledWith(7, expect.any(String), '', undefined, 'Review', true)
     expect(await runningTimer()).toHaveTextContent('Review')
   })
 
@@ -1344,7 +1344,7 @@ describe('App', () => {
     await userEvent.type(within(form).getByLabelText('Aufgabe (optional)'), 'Fix login')
     await userEvent.click(within(form).getByRole('button', { name: 'Speichern' }))
 
-    expect(api.createTimeEntry).toHaveBeenCalledWith(7, fromInputs('2026-09-21', '08:00'), '', fromInputs('2026-09-21', '09:30'), 'Fix login')
+    expect(api.createTimeEntry).toHaveBeenCalledWith(7, fromInputs('2026-09-21', '08:00'), '', fromInputs('2026-09-21', '09:30'), 'Fix login', true)
   })
 
   test('renaming the selected customer keeps it and its project selected', async () => {

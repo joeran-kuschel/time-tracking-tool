@@ -36,6 +36,14 @@ describe('RecentEntries', () => {
     expect(second).not.toHaveTextContent('Keine Beschreibung')
   })
 
+  test('says Nicht abrechenbar in words for a not billable entry only', () => {
+    render(<RecentEntries entries={[{ ...entries[0], billable: false }, { ...entries[1], billable: true }]} />)
+
+    const [first, second] = screen.getAllByRole('listitem')
+    expect(first).toHaveTextContent('Login Nicht abrechenbar')
+    expect(second).not.toHaveTextContent('Nicht abrechenbar')
+  })
+
   test('clicking the button resumes that entry and is not a click on the link', async () => {
     const options = resume()
     render(<RecentEntries entries={entries} resume={options} />)
