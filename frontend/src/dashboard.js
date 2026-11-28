@@ -102,7 +102,8 @@ export function weeklyMinutes(entries, now, firstDay = 1, minutesOf) {
 
 // Minutes and amounts of the month per customer, most minutes first:
 // { customerId, name, minutes, amount, rates (distinct hourly rates), projects: [{ project, minutes, amount }] }
-export function byCustomer(entries) {
+// adjustments: what the billable unit adds to the projects of the month (see summarize)
+export function byCustomer(entries, adjustments = []) {
   const groups = new Map()
   for (const e of entries.filter((entry) => entry.end_time)) {
     if (!groups.has(e.customer_id)) groups.set(e.customer_id, { name: e.customer_name, entries: [] })
@@ -110,7 +111,7 @@ export function byCustomer(entries) {
   }
   return [...groups.entries()]
     .map(([customerId, { name, entries: own }]) => {
-      const summary = summarize(own, projectsOf(own))
+      const summary = summarize(own, projectsOf(own), adjustments)
       const rates = [...new Set(summary.projects.map((p) => Number(p.project.hourly_rate ?? 0)))].sort((a, b) => a - b)
       return { customerId, name, minutes: summary.minutes, amount: summary.amount, rates, projects: summary.projects }
     })

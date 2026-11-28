@@ -70,3 +70,42 @@ describe('the texts of a unit', () => {
     expect(adjustmentLabel(unit)).toBeNull();
   });
 });
+
+describe('withBilledUnit', () => {
+  const { withBilledUnit } = require('../src/utils/billableUnit');
+
+  test('gives each entry the unit of its customer: its own, else the global one', () => {
+    const entries = [{ id: 1, customer_billable_unit_minutes: 30 }, { id: 2, customer_billable_unit_minutes: null }, { id: 3, customer_billable_unit_minutes: 0 }];
+
+    expect(withBilledUnit(entries, 60).map((e) => e.billed_unit)).toEqual([30, 60, 0]);
+  });
+
+  test('keeps the other fields and does not change the given entries', () => {
+    const entries = [{ id: 1, description: 'x' }];
+
+    const [billed] = withBilledUnit(entries, 60);
+
+    expect(billed).toEqual({ id: 1, description: 'x', billed_unit: 60 });
+    expect(entries[0]).not.toHaveProperty('billed_unit');
+  });
+
+  test('returns the entries as they are when no unit applies anywhere', () => {
+    const entries = [{ id: 1, customer_billable_unit_minutes: null }];
+
+    expect(withBilledUnit(entries, 0)).toBe(entries);
+    expect(withBilledUnit(entries, undefined)).toBe(entries);
+    expect(withBilledUnit([], 60)).toEqual([]);
+  });
+
+  test('a customer with an own unit marks its entries without a global unit; the others get 0', () => {
+    const entries = [{ id: 1, customer_billable_unit_minutes: 30 }, { id: 2, customer_billable_unit_minutes: null }];
+
+    expect(withBilledUnit(entries, 0).map((e) => e.billed_unit)).toEqual([30, 0]);
+  });
+
+  test('a customer with the own unit 0 alone still marks the entries (the unit was looked at)', () => {
+    const entries = [{ id: 1, customer_billable_unit_minutes: 0 }];
+
+    expect(withBilledUnit(entries, 0)).toEqual([{ id: 1, customer_billable_unit_minutes: 0, billed_unit: 0 }]);
+  });
+});

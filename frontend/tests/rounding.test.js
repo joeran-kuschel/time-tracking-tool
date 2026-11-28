@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { billableUnitAdjustment, billableUnitNote, roundingNote, roundingOfEntries } from '@/rounding'
+import { billableUnitAdjustment, billableUnitNote, billableUnitNoteOf, billableUnitOfEntries, roundingNote, roundingOfEntries } from '@/rounding'
 import { settingsGroups } from '@/settingsGroups'
 
 describe('roundingNote', () => {
@@ -108,5 +108,50 @@ describe('the billable unit texts', () => {
   test.each([[0], [15], [45], [undefined], [null]])('name nothing for %j', (unit) => {
     expect(billableUnitNote(unit)).toBeNull()
     expect(billableUnitAdjustment(unit)).toBeNull()
+  })
+})
+
+describe('billableUnitOfEntries', () => {
+  const finished = (unit, extra = {}) => ({ end_time: '2026-09-21T10:00:00', billed_unit: unit, ...extra })
+
+  test('is the unit all counted entries share', () => {
+    expect(billableUnitOfEntries([finished(60), finished(60)])).toBe(60)
+    expect(billableUnitOfEntries([finished(30)])).toBe(30)
+  })
+
+  test('says the units are mixed when customers differ, also with one customer on no unit', () => {
+    expect(billableUnitOfEntries([finished(30), finished(60)])).toEqual({ mixed: true })
+    expect(billableUnitOfEntries([finished(60), finished(0)])).toEqual({ mixed: true })
+  })
+
+  test('is 0 when every customer is on no unit', () => {
+    expect(billableUnitOfEntries([finished(0), finished(0)])).toBe(0)
+    expect(billableUnitOfEntries([finished(null)])).toBe(0)
+  })
+
+  test('is 0 without entries, without the field or for undefined', () => {
+    expect(billableUnitOfEntries([])).toBe(0)
+    expect(billableUnitOfEntries(undefined)).toBe(0)
+    expect(billableUnitOfEntries([{ end_time: '2026-09-21T10:00:00' }])).toBe(0)
+  })
+
+  test('ignores running entries, so they can not make the units look mixed', () => {
+    expect(billableUnitOfEntries([finished(60), finished(30, { end_time: null })])).toBe(60)
+    expect(billableUnitOfEntries([finished(30, { end_time: null })])).toBe(0)
+  })
+})
+
+describe('billableUnitNoteOf', () => {
+  test('is the sentence of the unit', () => {
+    expect(billableUnitNoteOf(30).message).toBe('Monthly hours of each project rounded up to half hours.')
+    expect(billableUnitNoteOf(60).message).toBe('Monthly hours of each project rounded up to full hours.')
+  })
+
+  test('is its own sentence for units that differ', () => {
+    expect(billableUnitNoteOf({ mixed: true }).message).toBe('Billable unit differs by customer.')
+  })
+
+  test.each([[0], [null], [undefined], [45]])('is null for %j', (unit) => {
+    expect(billableUnitNoteOf(unit)).toBeNull()
   })
 })

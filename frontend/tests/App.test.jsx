@@ -16,7 +16,7 @@ vi.mock('@/api', async (importOriginal) => ({
     getActiveEntry: vi.fn(),
     getTasks: vi.fn(),
     getProjects: vi.fn(),
-    getCustomerTimeEntries: vi.fn(),
+    getCustomerTimeEntries: vi.fn(), getCustomerBilling: vi.fn(),
     getMonthlyReport: vi.fn(),
     getReportOverview: vi.fn(),
     deleteProject: vi.fn(),
@@ -68,6 +68,7 @@ beforeEach(() => {
   api.getLogo.mockRejectedValue(new ApiError(404, 'No logo stored'))
   api.getProjects.mockResolvedValue([{ id: 7, name: 'Website', hourly_rate: '80.00' }])
   api.getCustomerTimeEntries.mockResolvedValue([])
+  api.getCustomerBilling.mockResolvedValue({ unit: 0, adjustments: [] })
   api.getReportOverview.mockResolvedValue({ reports: [], total: 0, months: [] })
 })
 

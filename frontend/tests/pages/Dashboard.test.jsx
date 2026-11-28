@@ -653,3 +653,152 @@ describe('Dashboard: the rows add up to the total in whole minutes', () => {
     expect(day).toHaveTextContent('Mo., 21. Sept.0:03 h')
   })
 })
+
+// The answer of the server with a billable unit of 60 minutes: billed_unit per entry and the adjustments of the month.
+// Muster: Website 65 min at 95.00 -> 2:00 h (+55 min, 87.08), Shop 20 min at 80.00 -> 1:00 h (+40 min, 53.33): 3:00 h, 270,00
+// Berger: Pflege 7 min at 85.00 -> 1:00 h (+53 min, 75.08): 1:00 h, 85,00. Together 4:00 h and 355,00.
+describe('Dashboard with a billable unit', () => {
+  const unitEntries = (units = [60, 60, 60]) => [
+    { ...entry(1, muster, 7, 'Website', '95.00', '2026-09-01T09:00:00', '2026-09-01T10:05:00'), billed_unit: units[0] },
+    { ...entry(2, muster, 8, 'Shop', '80.00', '2026-09-21T09:00:00', '2026-09-21T09:20:00'), billed_unit: units[1] },
+    { ...entry(3, berger, 9, 'Pflege', '85.00', '2026-09-22T13:00:00', '2026-09-22T13:07:00', 'Updates'), billed_unit: units[2] },
+  ]
+  const adjustments = [
+    { projectId: 7, minutes: 55, amount: '87.08' },
+    { projectId: 8, minutes: 40, amount: '53.33' },
+    { projectId: 9, minutes: 53, amount: '75.08' },
+  ]
+  const unitData = { ...data, entries: unitEntries(), adjustments }
+  const full = 'Monatsstunden je Projekt auf volle Stunden aufgerundet.'
+
+  beforeEach(() => {
+    api.getDashboard.mockResolvedValue(unitData)
+  })
+
+  test('the billable amount and the Billing table include what the unit adds, and say so', async () => {
+    renderDashboard()
+    const figures = within(await screen.findByRole('region', { name: 'Kennzahlen' }))
+
+    expect(figures.getByText('Abrechenbar im September').nextSibling).toHaveTextContent(/355,00\s€/)
+    expect(figures.getByText('Abrechenbar im September').parentElement).toHaveTextContent('Gerundete Stunden × Stundensatz des Projekts')
+    const [, first, second, total] = within(await screen.findByRole('table', { name: 'Abrechnung · September 2026' })).getAllByRole('row')
+    expect(first).toHaveTextContent(/Muster GmbH23:00 h80,00\s€\/h, 95,00\s€\/h270,00\s€/)
+    expect(second).toHaveTextContent(/Berger11:00 h85,00\s€\/h85,00\s€/)
+    expect(total).toHaveTextContent(/Gesamt4:00 h355,00\s€/)
+  })
+
+  test('the hours by customer are the billed ones', async () => {
+    renderDashboard()
+    const links = within(await screen.findByRole('region', { name: 'Nach Kunde · September' })).getAllByRole('link')
+
+    expect(links[0]).toHaveTextContent(/Muster GmbH3:00 h.*270,00\s€/)
+    expect(links[1]).toHaveTextContent(/Berger1:00 h.*85,00\s€/)
+  })
+
+  test('names the unit under By customer and Billing', async () => {
+    renderDashboard()
+    await loaded()
+
+    expect(screen.getAllByText(full)).toHaveLength(2)
+    expect(within(screen.getByRole('region', { name: 'Nach Kunde · September' })).getByText(full)).toBeInTheDocument()
+    expect(within(screen.getByRole('region', { name: 'Abrechnung · September 2026' })).getByText(full)).toBeInTheDocument()
+  })
+
+  test('the tracked time stays exact: this week, this month and the recent entries', async () => {
+    renderDashboard()
+    const figures = within(await screen.findByRole('region', { name: 'Kennzahlen' }))
+
+    expect(figures.getByText('Diese Woche').nextSibling).toHaveTextContent('0:27 h')
+    expect(figures.getByText('Dieser Monat').nextSibling).toHaveTextContent('1:32 h')
+    expect(within(screen.getByRole('region', { name: 'Letzte Einträge' })).getByText('1:30 h')).toBeInTheDocument()
+  })
+
+  test('the chart shows the tracked time, and has no billed view without a rounding rule', async () => {
+    renderDashboard()
+    await loaded()
+    const chart = within(screen.getByRole('region', { name: 'Stunden pro Tag' }))
+
+    expect(chart.getByText('1:32 h in diesem Monat')).toBeInTheDocument()
+    expect(screen.queryByRole('group', { name: 'Grundlage der Stunden' })).not.toBeInTheDocument()
+    expect(screen.queryByText('Die monatliche Rundung auf die abrechenbare Einheit ist nicht enthalten.')).not.toBeInTheDocument()
+  })
+
+  test('with a rounding rule too, only the billed view of the chart says the monthly rounding is not included', async () => {
+    const rule = { minutes: 15, direction: 'up' }
+    api.getDashboard.mockResolvedValue({
+      ...unitData,
+      entries: unitData.entries.map((e) => ({ ...e, billed_hours: '1.00', billed_amount: '10.00', billed_rule: rule })),
+    })
+    renderDashboard()
+    await loaded()
+    const chart = within(screen.getByRole('region', { name: 'Stunden pro Tag' }))
+    const sentence = 'Die monatliche Rundung auf die abrechenbare Einheit ist nicht enthalten.'
+
+    expect(screen.queryByText(sentence)).not.toBeInTheDocument()
+    await userEvent.click(chart.getByRole('button', { name: 'Abrechenbar' }))
+    expect(chart.getByText(sentence)).toBeInTheDocument()
+    await userEvent.click(chart.getByRole('button', { name: 'Erfasst' }))
+    expect(screen.queryByText(sentence)).not.toBeInTheDocument()
+  })
+
+  test('a unit of 30 minutes is named in English', async () => {
+    i18n.activate('en')
+    api.getDashboard.mockResolvedValue({ ...unitData, entries: unitEntries([30, 30, 30]) })
+    renderDashboard()
+    await screen.findByRole('heading', { name: 'Track time' })
+
+    expect(screen.getAllByText('Monthly hours of each project rounded up to half hours.')).toHaveLength(2)
+  })
+
+  test('says the unit differs when the customers have different units', async () => {
+    api.getDashboard.mockResolvedValue({ ...unitData, entries: unitEntries([30, 30, 60]) })
+    renderDashboard()
+    await loaded()
+
+    expect(screen.getAllByText('Die abrechenbare Einheit unterscheidet sich je Kunde.')).toHaveLength(2)
+    expect(screen.queryByText(full)).not.toBeInTheDocument()
+  })
+
+  test('says the unit differs when one customer has none and the other has one', async () => {
+    api.getDashboard.mockResolvedValue({ ...unitData, entries: unitEntries([0, 0, 60]) })
+    renderDashboard()
+    await loaded()
+
+    expect(screen.getAllByText('Die abrechenbare Einheit unterscheidet sich je Kunde.')).toHaveLength(2)
+  })
+
+  test('leaves out the entries of the week outside the month, also their adjustments', async () => {
+    const outside = { ...entry(9, muster, 7, 'Website', '95.00', '2026-10-01T09:00:00', '2026-10-01T09:10:00'), billed_unit: 60 }
+    api.getDashboard.mockResolvedValue({ ...unitData, entries: [...unitData.entries, outside] })
+    renderDashboard()
+
+    const table = await screen.findByRole('table', { name: 'Abrechnung · September 2026' })
+
+    expect(within(table).getAllByRole('row')[3]).toHaveTextContent(/Gesamt4:00 h355,00\s€/)
+  })
+
+  test('shows no note and plain figures without a unit', async () => {
+    api.getDashboard.mockResolvedValue({ ...data, adjustments: [] })
+    renderDashboard()
+    const table = await screen.findByRole('table', { name: 'Abrechnung · September 2026' })
+
+    expect(screen.queryByText(/Monatsstunden/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/unterscheidet sich/)).not.toBeInTheDocument()
+    expect(within(table).getAllByRole('row')[3]).toHaveTextContent(/Gesamt9:00 h/)
+    expect(screen.queryByText(/Gerundete Stunden/)).not.toBeInTheDocument()
+  })
+
+  test('works with an answer that has no adjustments (an older server)', async () => {
+    api.getDashboard.mockResolvedValue(data)
+    renderDashboard()
+
+    expect(await screen.findByRole('table', { name: 'Abrechnung · September 2026' })).toBeInTheDocument()
+  })
+
+  test('has no detectable accessibility violations with the notes', async () => {
+    const { container } = renderDashboard()
+    await loaded()
+
+    expect(await axe(container)).toHaveNoViolations()
+  })
+})

@@ -123,3 +123,41 @@ describe('KeyFigures with rounding rules that differ by customer', () => {
     expect(figure('Abrechenbar im September')).toHaveTextContent('Gerundete Stunden × Stundensatz des Projekts')
   })
 })
+
+describe('KeyFigures with a billable unit', () => {
+  // Website 20 + 7 minutes at 80.00 in the month: 27 minutes. A unit of 60 rounds the project up to 1:00 h = 80.00.
+  const exact = [entry(1, '2026-09-21T09:00:00', '2026-09-21T09:20:00'), entry(2, '2026-09-22T09:00:00', '2026-09-22T09:07:00')]
+  const adjustments = [{ projectId: 7, minutes: 33, amount: '44.00' }]
+
+  test('adds the adjustment to the billable amount and keeps the tracked time exact', () => {
+    render(<KeyFigures entries={exact} lastMonthReports={lastMonthReports} now={now} unit={60} adjustments={adjustments} />)
+
+    expect(figure('Abrechenbar im September')).toHaveTextContent(/80,00\s€/)
+    expect(figure('Diese Woche')).toHaveTextContent('0:27 h')
+    expect(figure('Dieser Monat')).toHaveTextContent('0:27 h')
+  })
+
+  test('calls the amount a rounded one, in German and English', () => {
+    const { unmount } = render(<KeyFigures entries={exact} lastMonthReports={lastMonthReports} now={now} unit={60} adjustments={adjustments} />)
+    expect(figure('Abrechenbar im September')).toHaveTextContent('Gerundete Stunden × Stundensatz des Projekts')
+    unmount()
+
+    i18n.activate('en')
+    render(<KeyFigures entries={exact} lastMonthReports={lastMonthReports} now={now} unit={{ mixed: true }} adjustments={adjustments} />)
+
+    expect(screen.getByText('Rounded hours × hourly rate of each project')).toBeInTheDocument()
+  })
+
+  test('without a unit and adjustments the amount and the note are the plain ones', () => {
+    render(<KeyFigures entries={exact} lastMonthReports={lastMonthReports} now={now} unit={0} adjustments={[]} />)
+
+    expect(figure('Abrechenbar im September')).toHaveTextContent(/36,00\s€/)
+    expect(screen.queryByText(/Gerundete/)).not.toBeInTheDocument()
+  })
+
+  test('works without the adjustments prop', () => {
+    render(<KeyFigures entries={exact} lastMonthReports={lastMonthReports} now={now} />)
+
+    expect(figure('Abrechenbar im September')).toHaveTextContent(/36,00\s€/)
+  })
+})

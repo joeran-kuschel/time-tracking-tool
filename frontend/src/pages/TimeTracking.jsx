@@ -48,6 +48,9 @@ const chipClass = (selected) => `inline-flex min-h-[2.5rem] items-center gap-2 r
 
 // The selected customer and project are in the address (/time-tracking/:customerId/:projectId), so a reload, a
 // bookmark or a link from another page opens them. Only ids are kept, so a renamed record shows its new name right away.
+// No billable unit: nothing is added to the month's figures
+const NO_BILLING = { unit: 0, adjustments: [] }
+
 function TimeTracking({ customers, onCustomersChange, timer, settings }) {
   const params = useParams()
   const navigate = useNavigate()
@@ -58,6 +61,8 @@ function TimeTracking({ customers, onCustomersChange, timer, settings }) {
   // The customer whose projects are in `projects`, so a project that is not among them is only reported after the load
   const [projectsOf, setProjectsOf] = useState(null)
   const [entries, setEntries] = useState([])
+  // What the customer's billable unit adds to this month's figures, next to the entries (the month summary)
+  const [billing, setBilling] = useState(NO_BILLING)
   // The open add dialog: 'customer', 'project', 'entry' or null
   const [dialog, setDialog] = useState(null)
   const [runAdd, addError, clearAddError] = useAction()
@@ -120,6 +125,7 @@ function TimeTracking({ customers, onCustomersChange, timer, settings }) {
     shownCustomerId.current = selectedCustomerId
     // Nothing of the previous customer stays, so Start waits for this customer's projects
     setEntries([])
+    setBilling(NO_BILLING)
     setProjects([])
     setProjectsOf(null)
     if (selectedCustomerId) {
@@ -169,8 +175,14 @@ function TimeTracking({ customers, onCustomersChange, timer, settings }) {
 
   // All entries of the customer; a selected project only narrows what is shown
   const loadEntries = async (customerId) => {
-    const data = await runEntriesAction(() => api.getCustomerTimeEntries(customerId), msg`Entries could not be loaded.`)
-    if (data && customerId === shownCustomerId.current) setEntries(data)
+    const today = new Date()
+    const month = { month: today.getMonth() + 1, year: today.getFullYear() }
+    const data = await runEntriesAction(() => Promise.all([api.getCustomerTimeEntries(customerId), api.getCustomerBilling(customerId, month)]), msg`Entries could not be loaded.`)
+    if (data && customerId === shownCustomerId.current) {
+      setEntries(data[0])
+      // The month it was loaded for goes with it, so a page that stays open over a month change does not add the old month's rounding
+      setBilling({ ...data[1], ...month })
+    }
   }
 
   const refreshEntries = () => selectedCustomerId && loadEntries(selectedCustomerId)
@@ -533,7 +545,7 @@ function TimeTracking({ customers, onCustomersChange, timer, settings }) {
             archived={selectedProjectArchived}
           />
           {selectedCustomer && (
-            <MonthSummary entries={entries} projects={projects} customerId={selectedCustomer.id} rounding={roundingOfEntries(entries)} />
+            <MonthSummary entries={entries} projects={projects} customerId={selectedCustomer.id} rounding={roundingOfEntries(entries)} billing={billing} />
           )}
         </div>
 

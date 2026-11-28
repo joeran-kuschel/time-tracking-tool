@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest'
 import userEvent from '@testing-library/user-event'
 import { render, screen, within } from '../../support/render'
 import { axe } from '../../support/axe'
+import { i18n } from '@/i18n'
 import HoursChart from '@/components/dashboard/HoursChart'
 
 // Thursday, 24 September 2026
@@ -155,6 +156,68 @@ describe('HoursChart with a rounding rule', () => {
     expect(await axe(container)).toHaveNoViolations()
 
     await userEvent.click(within(basisSwitch()).getByRole('button', { name: 'Abrechenbar' }))
+
+    expect(await axe(container)).toHaveNoViolations()
+  })
+})
+
+describe('HoursChart with a billable unit', () => {
+  const unitNote = 'Die monatliche Rundung auf die abrechenbare Einheit ist nicht enthalten.'
+  const showBilled = () => userEvent.click(within(basisSwitch()).getByRole('button', { name: 'Abrechenbar' }))
+
+  test('says in the billed view that the monthly rounding to the unit is not included', async () => {
+    render(<HoursChart entries={entries} now={now} rounding={rule} unit={60} />)
+    expect(screen.queryByText(unitNote)).not.toBeInTheDocument()
+
+    await showBilled()
+
+    expect(screen.getByText(unitNote)).toBeInTheDocument()
+  })
+
+  test('drops the sentence again in the tracked view', async () => {
+    render(<HoursChart entries={entries} now={now} rounding={rule} unit={30} />)
+    await showBilled()
+
+    await userEvent.click(within(basisSwitch()).getByRole('button', { name: 'Erfasst' }))
+
+    expect(screen.queryByText(unitNote)).not.toBeInTheDocument()
+  })
+
+  test('says it for units that differ by customer, too', async () => {
+    render(<HoursChart entries={entries} now={now} rounding={rule} unit={{ mixed: true }} />)
+
+    await showBilled()
+
+    expect(screen.getByText(unitNote)).toBeInTheDocument()
+  })
+
+  test.each([[0], [undefined]])('says nothing without a unit (%j)', async (unit) => {
+    render(<HoursChart entries={entries} now={now} rounding={rule} unit={unit} />)
+
+    await showBilled()
+
+    expect(screen.queryByText(unitNote)).not.toBeInTheDocument()
+  })
+
+  test('says nothing with a unit but no rounding rule: the chart shows the tracked time only', () => {
+    render(<HoursChart entries={plain} now={now} unit={60} />)
+
+    expect(screen.queryByText(unitNote)).not.toBeInTheDocument()
+    expect(screen.queryByRole('group', { name: 'Grundlage der Stunden' })).not.toBeInTheDocument()
+  })
+
+  test('names the sentence in English', async () => {
+    i18n.activate('en')
+    render(<HoursChart entries={entries} now={now} rounding={rule} unit={60} />)
+
+    await userEvent.click(within(screen.getByRole('group', { name: 'Hours basis' })).getByRole('button', { name: 'Billed' }))
+
+    expect(screen.getByText('The monthly rounding to the billable unit is not included.')).toBeInTheDocument()
+  })
+
+  test('has no detectable accessibility violations with the sentence', async () => {
+    const { container } = render(<HoursChart entries={entries} now={now} rounding={rule} unit={60} />)
+    await showBilled()
 
     expect(await axe(container)).toHaveNoViolations()
   })

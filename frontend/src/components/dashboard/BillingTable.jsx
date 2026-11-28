@@ -6,6 +6,7 @@ import { formatAmount, formatRate } from '../../format'
 import Duration from '../Duration'
 import { reportPath, trackingPath } from '../../routes'
 import RoundingNote from '../RoundingNote'
+import UnitNote from '../UnitNote'
 import { ui } from '../../ui'
 
 const cell = 'px-3 py-2.5 border-b border-line-soft'
@@ -17,7 +18,7 @@ const link = 'inline-flex min-h-[2.75rem] items-center text-sm font-medium text-
 // reports that are not sent yet. The hours are the billed ones: rounded when there is a rounding rule
 // (rounding: { minutes, direction }), which a note says.
 // rows: from byCustomer(); lastMonthReports: from GET /api/dashboard.
-function BillingTable({ rows, now, lastMonthReports, rounding }) {
+function BillingTable({ rows, now, lastMonthReports, rounding, unit }) {
   const { t, i18n } = useLingui()
   const headingId = useId()
   const monthName = i18n.date(now, { month: 'long', year: 'numeric' })
@@ -38,6 +39,7 @@ function BillingTable({ rows, now, lastMonthReports, rounding }) {
     <section aria-labelledby={headingId} className={`${ui.card} flex flex-col gap-4`}>
       <h2 id={headingId} className="text-lg font-semibold"><Trans>Billing · {monthName}</Trans></h2>
       {rows.length > 0 && <RoundingNote rounding={rounding} className="-mt-2 text-sm text-muted" />}
+      {rows.length > 0 && <UnitNote unit={unit} className="-mt-2 text-sm text-muted" />}
 
       {rows.length === 0 ? (
         <p className="text-sm text-muted"><Trans>No time recorded this month yet.</Trans></p>

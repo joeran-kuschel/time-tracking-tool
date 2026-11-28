@@ -161,6 +161,10 @@ export const api = {
   // All entries of the customer's projects, with project_name
   getCustomerTimeEntries: (customerId) => request(`/time-entries/customer/${customerId}`),
 
+  // What the customer's billable unit adds to the billing figures of a month: { unit, adjustments }
+  getCustomerBilling: (customerId, { month, year }) =>
+    request(`/time-entries/customer/${customerId}/billing?month=${month}&year=${year}&tz=${timeZone()}`),
+
   // Entries of all customers, one page: filters { q, customerId, projectId, from, to, sort } (YYYY-MM-DD in the
   // browser's time zone; empty ones are left out) -> { entries, total, hours, limit, offset }
   searchTimeEntries: (filters, { limit, offset }) => {

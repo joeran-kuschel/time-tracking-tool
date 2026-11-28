@@ -4,6 +4,7 @@ import { Trans, useLingui } from '@lingui/react/macro'
 import { formatAmount } from '../../format'
 import Duration from '../Duration'
 import RoundingNote from '../RoundingNote'
+import UnitNote from '../UnitNote'
 import ShareOfTotal from '../ShareOfTotal'
 import { trackingPath } from '../../routes'
 import { ui } from '../../ui'
@@ -11,7 +12,7 @@ import { ui } from '../../ui'
 // Hours of the month per customer as horizontal bars, with projects and amount. The hours are the billed ones: rounded
 // when there is a rounding rule (rounding: { minutes, direction }), which a note says.
 // rows: from byCustomer(); each links to the customer on the Time tracking page.
-function ByCustomer({ rows, now, rounding }) {
+function ByCustomer({ rows, now, rounding, unit }) {
   const { i18n } = useLingui()
   const headingId = useId()
   const monthName = i18n.date(now, { month: 'long' })
@@ -22,6 +23,7 @@ function ByCustomer({ rows, now, rounding }) {
     <section aria-labelledby={headingId} className={`${ui.card} flex flex-col gap-3`}>
       <h2 id={headingId} className="text-lg font-semibold"><Trans>By customer · {monthName}</Trans></h2>
       {rows.length > 0 && <RoundingNote rounding={rounding} />}
+      {rows.length > 0 && <UnitNote unit={unit} />}
       {rows.length === 0 ? (
         <p className="text-sm text-muted"><Trans>No time recorded this month yet.</Trans></p>
       ) : (

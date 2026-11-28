@@ -15,7 +15,7 @@ import BillingTable from '../components/dashboard/BillingTable'
 import RecentEntries from '../components/dashboard/RecentEntries'
 import { projectIsArchived } from '../archive'
 import { reportPath } from '../routes'
-import { roundingOfEntries } from '../rounding'
+import { billableUnitOfEntries, roundingOfEntries } from '../rounding'
 import { ui } from '../ui'
 
 // The start page: track time, the month's figures, chart and billing, and the latest entries.
@@ -53,12 +53,15 @@ function Dashboard({ timer, onResume, firstDay }) {
 
   const today = i18n.date(now, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
   const month = data ? monthEntries(data.entries, now) : []
-  const customers = data ? byCustomer(month) : []
+  // What the billable unit adds to the projects of the month, from the server
+  const customers = data ? byCustomer(month, data.adjustments) : []
   // Only active work can be tracked: the archived projects stay in the figures, but not in the shortcuts or on Resume
   const activeProjects = data ? data.projects.filter((p) => !projectIsArchived(p)) : []
   const archivedProjectIds = new Set((data?.projects ?? []).filter((p) => projectIsArchived(p)).map((p) => p.id))
   // The rule the server applied to the billing figures (one for all customers, or differing), named by the notes under them
   const rounding = roundingOfEntries(month)
+  // The billable unit the server applied (one for all customers, or differing), named by the notes under the figures
+  const unit = billableUnitOfEntries(month)
 
   return (
     <div className="mx-auto flex w-full max-w-7xl flex-col gap-5 p-4 sm:p-8">
@@ -90,11 +93,11 @@ function Dashboard({ timer, onResume, firstDay }) {
               timer={timer}
               onSaved={load}
             />
-            <KeyFigures entries={data.entries} lastMonthReports={data.lastMonthReports} now={now} rounding={rounding} firstDay={firstDay} />
+            <KeyFigures entries={data.entries} lastMonthReports={data.lastMonthReports} now={now} rounding={rounding} unit={unit} adjustments={data.adjustments} firstDay={firstDay} />
           </div>
           <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]">
-            <HoursChart entries={data.entries} now={now} firstDay={firstDay} rounding={rounding} />
-            <ByCustomer rows={customers} now={now} rounding={rounding} />
+            <HoursChart entries={data.entries} now={now} firstDay={firstDay} rounding={rounding} unit={unit} />
+            <ByCustomer rows={customers} now={now} rounding={rounding} unit={unit} />
           </div>
           <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]">
             <BillingTable
@@ -102,6 +105,7 @@ function Dashboard({ timer, onResume, firstDay }) {
               now={now}
               lastMonthReports={data.lastMonthReports}
               rounding={rounding}
+              unit={unit}
             />
             <RecentEntries entries={data.recent} resume={{ onResume, timerRunning: Boolean(timer.activeEntry), busy: timer.busy, archived: (entry) => archivedProjectIds.has(entry.project_id) }} />
           </div>

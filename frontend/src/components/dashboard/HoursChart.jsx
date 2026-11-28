@@ -46,7 +46,7 @@ function ViewSwitch({ label, options, value, onChange }) {
 // between bars. A visually hidden table carries the same values for screen readers.
 // The bars are the exact tracked time. With a rounding rule (rounding: { minutes, direction } or { mixed: true }, see
 // rounding.js) a second switch shows the billed hours instead, the rounded hours of the report, and a note names the rule.
-function HoursChart({ entries, now, firstDay, rounding }) {
+function HoursChart({ entries, now, firstDay, rounding, unit }) {
   const [view, setView] = useState('days')
   const [basis, setBasis] = useState('tracked')
   const [active, setActive] = useState(null)
@@ -126,6 +126,7 @@ function HoursChart({ entries, now, firstDay, rounding }) {
           </h2>
           <p id={readoutId} aria-live="polite" className="text-sm text-muted">{readout}</p>
           {billed && <RoundingNote rounding={rounding} />}
+          {billed && unit ? <p className="text-sm text-muted"><Trans>The monthly rounding to the billable unit is not included.</Trans></p> : null}
         </div>
         <div className="flex flex-wrap gap-2">
           {rounding && <ViewSwitch label={t`Hours basis`} options={bases} value={billed ? 'billed' : 'tracked'} onChange={switchBasis} />}

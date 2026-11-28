@@ -104,3 +104,36 @@ describe('ByCustomer with rounding rules that differ by customer', () => {
     expect(await axe(container)).toHaveNoViolations()
   })
 })
+
+describe('ByCustomer with a billable unit', () => {
+  test.each([
+    [30, 'Monatsstunden je Projekt auf halbe Stunden aufgerundet.'],
+    [60, 'Monatsstunden je Projekt auf volle Stunden aufgerundet.'],
+    [{ mixed: true }, 'Die abrechenbare Einheit unterscheidet sich je Kunde.'],
+  ])('names the unit %j under the heading', (unit, sentence) => {
+    render(<ByCustomer rows={rows} now={now} unit={unit} />)
+
+    expect(screen.getByText(sentence)).toBeInTheDocument()
+  })
+
+  test('names both the rounding rule and the unit', () => {
+    render(<ByCustomer rows={rows} now={now} rounding={{ minutes: 15, direction: 'up' }} unit={60} />)
+
+    expect(screen.getByText('Stunden auf Viertelstunden aufgerundet.')).toBeInTheDocument()
+    expect(screen.getByText('Monatsstunden je Projekt auf volle Stunden aufgerundet.')).toBeInTheDocument()
+  })
+
+  test('names no unit without one, and not for an empty month', () => {
+    const { rerender } = render(<ByCustomer rows={rows} now={now} unit={0} />)
+    expect(screen.queryByText(/Monatsstunden/)).not.toBeInTheDocument()
+
+    rerender(<ByCustomer rows={[]} now={now} unit={60} />)
+    expect(screen.queryByText(/Monatsstunden/)).not.toBeInTheDocument()
+  })
+
+  test('has no detectable accessibility violations with the note', async () => {
+    const { container } = render(<ByCustomer rows={rows} now={now} unit={60} />)
+
+    expect(await axe(container)).toHaveNoViolations()
+  })
+})
