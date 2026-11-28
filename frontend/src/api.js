@@ -83,6 +83,9 @@ async function download(url, fallbackName) {
   saveFile(await response.blob(), fileNameFrom(response.headers.get('Content-Disposition'), fallbackName));
 }
 
+// The budget fields of a project request
+const budgetBody = (budget) => (budget ? { budgetHours: budget.hours, budgetAmount: budget.amount } : {})
+
 export const api = {
   // Login. 401 means the credentials are wrong (or, for getSession, that nobody is logged in)
   login: (email, password) =>
@@ -124,14 +127,19 @@ export const api = {
   // Projects
   getProjects: (customerId) => request(`/projects/customer/${customerId}`),
 
-  createProject: (customerId, name, hourlyRate) =>
-    request('/projects', { method: 'POST', body: { customerId, name, hourlyRate } }),
+  // budget: { hours, amount } (a number or null each; at most one) or none
+  createProject: (customerId, name, hourlyRate, budget) =>
+    request('/projects', { method: 'POST', body: { customerId, name, hourlyRate, ...budgetBody(budget) } }),
 
   // A changed hourlyRate applies from the month validFrom ('YYYY-MM', the current month without one); earlier months keep theirs.
   // The answer is the project, with sentReports ([{ year, month }]) when the change reaches reports that are already sent (tz: where
   // the months of the entries begin)
-  updateProject: (id, name, hourlyRate, validFrom) =>
-    request(`/projects/${id}`, { method: 'PUT', body: { name, hourlyRate, ...(validFrom && { validFrom }), tz: browserTimeZone() } }),
+  // budget: { hours, amount } replaces the budget (null clears it), none keeps it
+  updateProject: (id, name, hourlyRate, validFrom, budget) =>
+    request(`/projects/${id}`, { method: 'PUT', body: { name, hourlyRate, ...(validFrom && { validFrom }), ...budgetBody(budget), tz: browserTimeZone() } }),
+
+  // How much of the budget of each project of a customer is used, billed: [{ projectId, usedMinutes, usedAmount }]
+  getProjectBudgets: (customerId) => request(`/projects/customer/${customerId}/budgets?tz=${timeZone()}`),
 
   // The rate history of a project, newest first: [{ validFrom: 'YYYY-MM-DD', hourlyRate: '95.00' }]
   getProjectRates: (id) => request(`/projects/${id}/rates`),

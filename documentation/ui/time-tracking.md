@@ -62,11 +62,21 @@ screens the sidebar sits above the main area (see [Design](design.md)).
   project and work like for customers. After deleting, focus moves to the project row.
 - **Archive** works for the selected project like for customers ([Archiving](#archiving)).
 - **Rate history** (German: *Satzverlauf*): a rate applies from a **month**, so raising it does not change the amounts of earlier reports. In the edit form, **A changed rate applies from** (German: *Ein geänderter Satz gilt ab*) is a select of months, a year back and a year ahead, and starts with the current month; it is used only when you change the **Hourly rate**. Saving adds the rate from that month on; the months before keep theirs, and a rate that starts later (set earlier) stays as it is, so a rate chosen for an earlier month does not become the current one. If the change reaches reports that are already **sent**, a notice below the project says so (*Already sent reports now show different amounts:*, German: *Bereits versendete Berichte zeigen jetzt andere Beträge:*) and lists the months, each a link to that report; it is announced politely, stays until you select another project or customer or save again, and nothing is blocked. To undo a change, save the old rate again from the same month. A project whose rate changed has a collapsed **Rate history** (a native disclosure, opened with Enter or Space) below its name, which lists (*From December 2026: €100.00/h*, *Before November 2026: €95.00/h*, newest first). Entries are priced with the rate of the month they start in, in your time zone, so the reports, the Dashboard, the month summary and the invoices agree. An invoice over a period with a rate change has one line for each rate. Details: [Projects API](../backend/projects.md#rate-history).
+- **Budget** (German: *Budget*): see [Budget](#budget) below.
 - **New project** (dashed button at the end of the row) opens a dialog with name and hourly rate. The rate starts with the
   **Default hourly rate for new projects** of the [Settings](settings.md) if there is one (empty otherwise) and stays
   editable; the default is read each time the dialog opens and is not stored on the project until it is saved. The new project is
   added but not selected.
 
+
+## Budget
+
+A project can have a budget for its whole life, in hours or in euros. The form of a new project and the edit form have two optional number fields, **Budget in hours (optional)** (*Budget in Stunden*) and **Budget in € (optional)** (*Budget in €*); fill in one of them, or neither for no budget. Both together are refused with *Enter a budget in hours or in €, not both.* next to the field (`role="alert"`, linked by `aria-describedby`), and the fields take 0.01 or more. Emptying a field and saving removes the budget; a project without a budget looks and works as before.
+
+- **Selected project:** with a budget, a line below the projects says how much is used, in words and numbers: *Budget: 2:30 h of 10:00 h used (25 %)* (an amount budget: *Budget: 160.00 € of 500.00 € used (32 %)*). The percent is rounded down, so 79.9 % never reads as 80 %.
+- **Warnings:** a line below it, a polite live region (`role="status"`) that is always there, so a change is announced, says *Nearly used up: 83 % of the budget is used.* from 80 %, *The budget is fully used.* at 100 % and *The budget is exceeded by 0:45 h.* above it. It is red and bold, but the words carry the message.
+- **In the project row:** a project from 80 % on has the text *83 % of budget*, and a used-up one *Budget used up*, so the warning is seen without selecting the project.
+- **What counts:** the **billed** figures, as the reports have them: each customer's rounding rule and smallest billable unit apply, the amount uses the rate of each entry's month, and the whole life of the project counts, not one month. A running timer counts when it is stopped. The figures come from the server ([Projects API](../backend/projects.md#budget)) and are loaded with the entries, so they follow adding, editing, deleting and stopping. If they cannot be loaded, the budget line and warnings are left out, not shown as unused.
 
 ## Archiving
 

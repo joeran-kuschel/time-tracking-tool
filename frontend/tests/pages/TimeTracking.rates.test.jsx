@@ -76,7 +76,7 @@ describe('the rate of a project on the Time tracking page', () => {
     await userEvent.selectOptions(form.getByRole('combobox', { name: 'Ein geänderter Satz gilt ab' }), next)
     await userEvent.click(screen.getByRole('button', { name: 'Speichern' }))
 
-    await waitFor(() => expect(api.updateProject).toHaveBeenCalledWith(7, 'Website', 95, next))
+    await waitFor(() => expect(api.updateProject).toHaveBeenCalledWith(7, 'Website', 95, next, { hours: null, amount: null }))
   })
 
   test('saving without touching the month sends the current month', async () => {
@@ -84,7 +84,7 @@ describe('the rate of a project on the Time tracking page', () => {
     const form = within(await editProject())
     await userEvent.click(screen.getByRole('button', { name: 'Speichern' }))
 
-    await waitFor(() => expect(api.updateProject).toHaveBeenCalledWith(7, 'Website', 80, thisMonth))
+    await waitFor(() => expect(api.updateProject).toHaveBeenCalledWith(7, 'Website', 80, thisMonth, { hours: null, amount: null }))
   })
 
   test('renaming keeps the rate and still sends the month, so the server adds no history', async () => {
@@ -95,7 +95,7 @@ describe('the rate of a project on the Time tracking page', () => {
     await userEvent.type(name, 'Neue Website')
     await userEvent.click(screen.getByRole('button', { name: 'Speichern' }))
 
-    await waitFor(() => expect(api.updateProject).toHaveBeenCalledWith(7, 'Neue Website', 80, thisMonth))
+    await waitFor(() => expect(api.updateProject).toHaveBeenCalledWith(7, 'Neue Website', 80, thisMonth, { hours: null, amount: null }))
   })
 
   test('the select is not on the form of a new project', async () => {
