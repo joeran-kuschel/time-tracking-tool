@@ -44,6 +44,31 @@ The money rules are in one place, `utils/amounts.js`, and are the same for all t
   printed in the entry rows and `totalHours` are not changed and still show the negative value.
 - The currency is always EUR; there is no currency setting. Projects keep the order of their first entry.
 
+## Billable unit
+
+The setting `billableUnitMinutes` ([Settings API](settings.md); 0, 30 or 60) rounds the hours of each **project in a month** up to the unit, after the
+rounding of single entries (`utils/billableUnit.js`, used by `reportAmounts` in `utils/amounts.js`). It changes how a report
+is billed, never the stored entries.
+
+- `reportAmounts(entries, unitMinutes)` sums the project's entry minutes (an entry that ends before it starts counts 0, as
+  before), rounds the sum up (`roundUpToUnit`; 0 stays 0, so a project without hours or with only a running entry has no
+  charge), and bills the **billed minutes × the project's rate** in cents. A project line then has `minutes` and `cents` (billed),
+  `adjustmentMinutes` and `adjustmentCents` (the difference to its entries). The total is the sum of the project lines; entry
+  amounts stay as they were, so the project line no longer equals the sum of its entries, and the adjustment closes the gap.
+  Without a unit nothing changes.
+- **Which unit:** `unitOfCustomer` (the customer's own column, when it has one, else the setting); today only the setting.
+- **JSON report** (`GET /api/reports/customer/:id`): with a unit it has `billableUnit` (minutes) and always `projects`
+  (also without `amounts`): `projectId`, `name`, `hours` (rounded up) and `adjustmentHours`; with `amounts` also `hourlyRate`,
+  `amount` and `adjustmentAmount`. `totalHours` is then the sum of the billed project hours. Without a unit the fields are
+  the same as before.
+- **PDF:** the title names the unit (`report.unit.30` / `report.unit.60`), the per project block is shown also without amounts
+  (hours only), and a project that was rounded up has a line below it with the adjustment (`report.adjustment.*`); the total
+  is the billed total.
+- **CSV:** after the entries, one row per rounded project with the adjustment hours (and the amount), so the Hours and Amount
+  columns add up to the billed total.
+- **Report list:** `reportsOf` counts the minutes like the report (`unitOfEntry`, `roundUpToUnit`), so the list and the report
+  agree. The Dashboard, the month summary and invoices do not use the unit yet.
+
 ## Rounding
 
 A customer can have its own rule ([Customers API](customers.md#rounding-rule)); otherwise the settings `roundingMinutes` (0, 5, 10, 15, 30 or 60) and `roundingDirection` (`up` or `nearest`), see [Settings API](settings.md),
@@ -227,7 +252,7 @@ Reports page and the PDF can name it (setting `showRoundingNote`).
 ```
 
 - The reports are newest month first, by customer name within a month. A report belongs to the month its entries start in, in the user's time zone, like `monthRange`.
-- `minutes` is the hours of the report as the report counts them: each entry rounded by its customer's rounding rule, else the global one, then added in whole minutes (`reportMinutes`). It equals `totalHours` of the report of the same customer and month (a test compares them). A running entry counts 0. The "sum per day and task" option of the report is not applied here.
+- `minutes` is the hours of the report as the report counts them: each entry rounded by its customer's rounding rule, else the global one, then added in whole minutes (`reportMinutes`). With a billable unit ([Billable unit](#billable-unit)) it is the sum of the projects' hours rounded up to it. It equals `totalHours` of the report of the same customer and month (a test compares them). A running entry counts 0. The "sum per day and task" option of the report is not applied here.
 - `status` is the stored report status, `draft` when none is stored.
 - `months` lists the months that have reports (of the filtered customer), newest first, for the month filter; the `month` filter does not narrow it.
 - `total` counts the reports that match the filters, not only the page.

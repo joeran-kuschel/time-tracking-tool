@@ -11,7 +11,7 @@ const Settings = require('../src/models/Settings');
 const OPTIONS = require('../src/config/settingsOptions');
 
 // What a fresh install has: no amounts, no rounding (direction up once a step is chosen), no sentence about it, no default rate
-const DEFAULTS = { showAmounts: false, roundingMinutes: 0, roundingDirection: 'up', showRoundingNote: false, defaultHourlyRate: null, weekStart: 'monday', senderName: null, senderAddress: null, senderEmail: null, senderTaxId: null, senderBankDetails: null, vatMode: 'regular', vatRate: 19, invoiceNumberPattern: '{YYYY}-{NNNN}', invoiceNextNumber: 1 };
+const DEFAULTS = { showAmounts: false, roundingMinutes: 0, roundingDirection: 'up', billableUnitMinutes: 0, showRoundingNote: false, defaultHourlyRate: null, weekStart: 'monday', senderName: null, senderAddress: null, senderEmail: null, senderTaxId: null, senderBankDetails: null, vatMode: 'regular', vatRate: 19, invoiceNumberPattern: '{YYYY}-{NNNN}', invoiceNextNumber: 1 };
 
 const rows = async () => (await mockPool.query('SELECT * FROM settings')).rows;
 
@@ -128,6 +128,57 @@ describe('Settings', () => {
     }
 
     expect(accepted).toEqual(Array.from({ length: 186 }, (_, i) => i - 5).filter((minutes) => OPTIONS.roundingMinutes.isValid(minutes)));
+  });
+
+  describe('the billable unit', () => {
+    const accepts = async (minutes) => {
+      try {
+        await mockPool.query('UPDATE settings SET billable_unit_minutes = $1', [minutes]);
+        return true;
+      } catch {
+        return false;
+      }
+    };
+
+    test('is 0 (no unit) on a fresh install', async () => {
+      expect((await Settings.get()).billableUnitMinutes).toBe(0);
+    });
+
+    test.each([[30], [60], [0]])('saves %s and returns it as a number, without touching the rounding of entries', async (minutes) => {
+      await Settings.update({ roundingMinutes: 15, roundingDirection: 'nearest' });
+
+      expect(await Settings.update({ billableUnitMinutes: minutes })).toEqual({ ...DEFAULTS, roundingMinutes: 15, roundingDirection: 'nearest', billableUnitMinutes: minutes });
+      expect((await rows())[0].billable_unit_minutes).toBe(minutes);
+    });
+
+    test.each([[15], [45], [90], [-30]])('the database refuses %s', async (minutes) => {
+      await Settings.get();
+
+      expect(await accepts(minutes)).toBe(false);
+    });
+
+    test('migration 020 can run twice and keeps the saved unit', async () => {
+      const sql = fs.readFileSync(path.join(__dirname, '..', 'migrations', '020_billable_unit.sql'), 'utf8');
+      await Settings.update({ billableUnitMinutes: 60 });
+
+      await mockPool.query(sql);
+      await mockPool.query(sql);
+
+      expect((await Settings.get()).billableUnitMinutes).toBe(60);
+      expect(await accepts(45)).toBe(false);
+    });
+
+    test('the units the database accepts are exactly those of config/settingsOptions.js and BILLABLE_UNITS', async () => {
+      const { BILLABLE_UNITS } = require('../src/utils/billableUnit');
+      await Settings.get();
+      const accepted = [];
+      for (let minutes = -5; minutes <= 180; minutes++) {
+        if (await accepts(minutes)) accepted.push(minutes);
+      }
+
+      expect(accepted).toEqual(BILLABLE_UNITS);
+      expect(accepted).toEqual(Array.from({ length: 186 }, (_, i) => i - 5).filter((minutes) => OPTIONS.billableUnitMinutes.isValid(minutes)));
+    });
   });
 
   test('reads values at the limits of the CHECK constraints', async () => {

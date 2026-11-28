@@ -952,7 +952,7 @@ describe('Settings', () => {
 
         step().focus()
         await userEvent.tab()
-        expect(screen.getByRole('combobox', { name: 'Erster Tag der Woche' })).toHaveFocus()
+        expect(screen.getByRole('combobox', { name: 'Kleinste abrechenbare Einheit' })).toHaveFocus()
 
         await userEvent.selectOptions(step(), 'Halbe Stunde (30 Minuten)')
         step().focus()
@@ -997,6 +997,80 @@ describe('Settings', () => {
         expect(await axe(container)).toHaveNoViolations()
 
         await userEvent.selectOptions(screen.getByRole('combobox', { name: locale === 'de' ? 'Zeiteinträge runden' : 'Round time entries' }), '15')
+
+        expect(await axe(container)).toHaveNoViolations()
+      })
+    })
+
+    describe('the smallest billable unit', () => {
+      const saved = { showAmounts: false, roundingMinutes: 0, roundingDirection: 'up', billableUnitMinutes: 0, showRoundingNote: false }
+      const unit = () => screen.getByRole('combobox', { name: 'Kleinste abrechenbare Einheit' })
+
+      beforeEach(() => {
+        api.getSettings.mockResolvedValue(saved)
+        api.updateSettings.mockImplementation(async (changes) => ({ ...saved, ...changes }))
+      })
+
+      test('offers no minimum, half an hour and one hour, and starts with no minimum', async () => {
+        render(<Harness list={settingsGroups} />)
+
+        await screen.findByRole('group', { name: 'Zeit und Abrechnung' })
+
+        expect(within(unit()).getAllByRole('option').map((option) => option.textContent)).toEqual(['Kein Minimum', 'Halbe Stunde (0,5 Stunden)', '1 Stunde'])
+        expect(within(unit()).getAllByRole('option').map((option) => option.value)).toEqual(['0', '30', '60'])
+        expect(unit()).toHaveValue('0')
+        expect(unit()).toBeEnabled()
+        expect(unit()).toHaveAccessibleDescription(/Stunden jedes Projekts in einem Monat/)
+      })
+
+      test.each([['Halbe Stunde (0,5 Stunden)', 30], ['1 Stunde', 60]])('saves %s as the number %s, without sending the rounding of entries', async (label, minutes) => {
+        render(<Harness list={settingsGroups} />)
+        await screen.findByRole('group', { name: 'Zeit und Abrechnung' })
+
+        await userEvent.selectOptions(unit(), label)
+        await userEvent.click(screen.getByRole('button', { name: 'Speichern' }))
+
+        expect(api.updateSettings).toHaveBeenCalledWith({ billableUnitMinutes: minutes })
+        expect(await screen.findByText('Einstellungen gespeichert.')).toBeInTheDocument()
+        expect(unit()).toHaveValue(String(minutes))
+      })
+
+      test('turns the unit off again with no minimum', async () => {
+        api.getSettings.mockResolvedValue({ ...saved, billableUnitMinutes: 60 })
+        render(<Harness list={settingsGroups} />)
+        await screen.findByRole('group', { name: 'Zeit und Abrechnung' })
+        expect(unit()).toHaveValue('60')
+
+        await userEvent.selectOptions(unit(), 'Kein Minimum')
+        await userEvent.click(screen.getByRole('button', { name: 'Speichern' }))
+
+        expect(api.updateSettings).toHaveBeenCalledWith({ billableUnitMinutes: 0 })
+      })
+
+      test('works without a rounding step: the unit is not disabled by it', async () => {
+        render(<Harness list={settingsGroups} />)
+        await screen.findByRole('group', { name: 'Zeit und Abrechnung' })
+
+        expect(screen.getByRole('combobox', { name: 'Richtung' })).toBeDisabled()
+        expect(unit()).toBeEnabled()
+      })
+
+      test('names the unit in English', async () => {
+        activateLocale('en')
+        render(<Harness list={settingsGroups} />)
+
+        await screen.findByRole('group', { name: 'Time and billing' })
+
+        expect(screen.getByRole('combobox', { name: 'Smallest billable unit' })).toBeInTheDocument()
+        for (const name of ['No minimum', 'Half hour (0.5 hours)', '1 hour']) {
+          expect(screen.getByRole('option', { name })).toBeInTheDocument()
+        }
+      })
+
+      test.each(['de', 'en'])('has no detectable accessibility violations in %s', async (locale) => {
+        activateLocale(locale)
+        const { container } = render(<Harness list={settingsGroups} />)
+        await screen.findByRole('combobox', { name: locale === 'de' ? 'Kleinste abrechenbare Einheit' : 'Smallest billable unit' })
 
         expect(await axe(container)).toHaveNoViolations()
       })

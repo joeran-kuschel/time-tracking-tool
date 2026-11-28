@@ -117,6 +117,17 @@ reports_ is on** (off by default); the PDF carries the same sentence then. The r
 API](../backend/reports.md#rounding). With **No rounding** (the default) the report and its numbers are as before.
 The Reports page does not calculate the rounding: the server sends `billed_hours` for each entry and the rule.
 
+## Billable unit
+
+With **Smallest billable unit** set in [Settings](settings.md) (**Half hour** or **1 hour**), the hours of each project in the month are added up and rounded up to the unit, after the rounding of single entries ([Reports API](../backend/reports.md#billable-unit)):
+
+- A sentence under the heading names it (*Monthly hours of each project rounded up to full hours.*, German: *Monatsstunden je Projekt auf volle Stunden aufgerundet.*), always, whatever the setting *Name the rounding rule in reports* says.
+- The **Projects** card and the total show the billed hours; with amounts, a project's amount is its billed hours × its rate.
+- The table has a line *Rounding up to 1 hour* (German: *Aufrundung auf 1 Stunde*) with the added hours (and amount, e.g. `+0:48 h`) for each project that was rounded up, after the entries, so the rows, the adjustments and the total add up. A project without hours has none.
+- The PDF and the CSV show the same lines. The page does not calculate the rounding: the server sends `billableUnit` and, for each project, `hours` and `adjustmentHours`.
+
+With **No minimum** (the default) the report is as before.
+
 ## Formats
 
 ### Language of the downloads

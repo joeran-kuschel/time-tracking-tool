@@ -1,4 +1,5 @@
 const { patternProblem } = require('../utils/invoiceNumber');
+const { BILLABLE_UNITS } = require('../utils/billableUnit');
 
 // The app-wide options of the settings table: the name in the API, the column and a check for a valid value. This is
 // the only place that knows the column names, so SQL never takes a column from a request (models/Settings.js builds
@@ -43,6 +44,8 @@ const OPTIONS = {
   roundingMinutes: { column: 'rounding_minutes', isValid: (value) => ROUNDING_MINUTES.includes(value) },
   // Whether an entry is rounded 'up' or to the 'nearest' step
   roundingDirection: { column: 'rounding_direction', isValid: (value) => ROUNDING_DIRECTIONS.includes(value) },
+  // The smallest billable unit: the hours of a project in a month are rounded up to 0 (no unit), 30 or 60 minutes (utils/billableUnit.js)
+  billableUnitMinutes: { column: 'billable_unit_minutes', isValid: (value) => BILLABLE_UNITS.includes(value) },
   // Whether the Reports page and the PDF name the rounding rule in a sentence
   showRoundingNote: { column: 'show_rounding_note', isValid: (value) => typeof value === 'boolean' },
   // The day the weeks of the Dashboard and the Entries filters start on; months and reports stay calendar months

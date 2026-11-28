@@ -89,3 +89,71 @@ describe('monthsOf', () => {
     expect(monthText({ year: 2026, month: 1 })).toBe('2026-01');
   });
 });
+
+describe('reportsOf with a billable unit', () => {
+  const work = (project, start, end, extra = {}) => entry(1, 'Alpha', `2026-09-${start}`, end ? `2026-09-${end}` : null, { project_id: project, ...extra });
+
+  test('is the list as before when the unit is 0 or not given', () => {
+    const entries = [work(1, '03T08:00:00', '03T08:20:00'), work(2, '04T08:00:00', '04T08:10:00')];
+
+    expect(reportsOf(entries, null, 'UTC', 0)).toEqual(reportsOf(entries, null, 'UTC'));
+    expect(reportsOf(entries, null, 'UTC')[0].minutes).toBe(30);
+  });
+
+  test('rounds the minutes of each project up to the unit and adds the projects', () => {
+    const entries = [
+      work(1, '03T08:00:00', '03T08:20:00'),
+      work(2, '04T08:00:00', '04T08:10:00'),
+      work(1, '05T08:00:00', '05T08:20:00'),
+    ];
+
+    // Project 1: 40 -> 60, project 2: 10 -> 60
+    expect(reportsOf(entries, null, 'UTC', 60)[0].minutes).toBe(120);
+    // 40 -> 60 and 10 -> 30 with half hours
+    expect(reportsOf(entries, null, 'UTC', 30)[0].minutes).toBe(90);
+  });
+
+  test('a project exactly on the unit adds nothing, one minute over adds a whole unit', () => {
+    expect(reportsOf([work(1, '03T08:00:00', '03T09:00:00')], null, 'UTC', 60)[0].minutes).toBe(60);
+    expect(reportsOf([work(1, '03T08:00:00', '03T09:01:00')], null, 'UTC', 60)[0].minutes).toBe(120);
+  });
+
+  test('a month with only a running entry has 0 minutes, and an entry ending before it starts counts 0', () => {
+    expect(reportsOf([work(1, '03T08:00:00', null)], null, 'UTC', 60)[0].minutes).toBe(0);
+    expect(reportsOf([work(1, '03T09:00:00', '03T08:00:00'), work(1, '04T08:00:00', '04T08:10:00')], null, 'UTC', 30)[0].minutes).toBe(30);
+  });
+
+  test('rounds after the rule of the entries', () => {
+    // 10 minutes billed as 15 each, three times: 45 -> 60 with an hour (not 30 x 3)
+    const entries = [3, 4, 5].map((day) => work(1, `0${day}T08:00:00`, `0${day}T08:10:00`));
+
+    expect(reportsOf(entries, { minutes: 15, direction: 'up' }, 'UTC', 60)[0].minutes).toBe(60);
+  });
+
+  test('counts each customer and month on its own', () => {
+    const entries = [
+      entry(1, 'Alpha', '2026-09-03T08:00:00', '2026-09-03T08:10:00', { project_id: 1 }),
+      entry(2, 'Zeta', '2026-09-03T08:00:00', '2026-09-03T08:10:00', { project_id: 2 }),
+      entry(1, 'Alpha', '2026-10-03T08:00:00', '2026-10-03T08:10:00', { project_id: 1 }),
+    ];
+
+    expect(reportsOf(entries, null, 'UTC', 60).map((r) => [r.customerName, r.month, r.minutes])).toEqual([['Alpha', 10, 60], ['Alpha', 9, 60], ['Zeta', 9, 60]]);
+  });
+
+  test('the month of an entry follows the time zone before the unit is applied', () => {
+    // 2026-08-31 23:30 UTC is already September in Berlin
+    const entries = [entry(1, 'Alpha', '2026-08-31T23:30:00', '2026-08-31T23:40:00', { project_id: 1 })];
+
+    expect(reportsOf(entries, null, 'Europe/Berlin', 60)).toEqual([{ customerId: 1, customerName: 'Alpha', year: 2026, month: 9, minutes: 60 }]);
+  });
+
+  test('a unit of the customer overrides the global one, and 0 turns it off', () => {
+    const entries = [work(1, '03T08:00:00', '03T08:10:00', { customer_billable_unit_minutes: 30 }), entry(2, 'Zeta', '2026-09-03T08:00:00', '2026-09-03T08:10:00', { project_id: 2, customer_billable_unit_minutes: 0 })];
+
+    expect(reportsOf(entries, null, 'UTC', 60).map((r) => [r.customerName, r.minutes])).toEqual([['Alpha', 30], ['Zeta', 10]]);
+  });
+
+  test('the reports carry no helper fields', () => {
+    expect(Object.keys(reportsOf([work(1, '03T08:00:00', '03T08:10:00')], null, 'UTC', 60)[0]).sort()).toEqual(['customerId', 'customerName', 'minutes', 'month', 'year']);
+  });
+});

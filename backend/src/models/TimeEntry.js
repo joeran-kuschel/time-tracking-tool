@@ -90,7 +90,7 @@ class TimeEntry {
   // (a number) or null for all customers. Lean on purpose: the list groups them by month itself (utils/reportOverview.js).
   static async forOverview(customerId) {
     const result = await pool.query(
-      `SELECT te.start_time, te.end_time, c.id AS customer_id, c.name AS customer_name, ${CUSTOMER_ROUNDING}
+      `SELECT te.start_time, te.end_time, te.project_id, c.id AS customer_id, c.name AS customer_name, ${CUSTOMER_ROUNDING}
        ${PROJECT_AND_CUSTOMER_JOINS}
        WHERE $1::integer IS NULL OR c.id = $1::integer`,
       [customerId]

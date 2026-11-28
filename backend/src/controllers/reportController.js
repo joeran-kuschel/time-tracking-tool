@@ -13,6 +13,7 @@ const { reportAmounts, decimal, CURRENCY } = require('../utils/amounts');
 const { minutesToHours, reportMinutes } = require('../utils/hours');
 const { roundingRuleOf, ruleOfCustomer, withBilledHours } = require('../utils/rounding');
 const { groupByTask } = require('../utils/tasks');
+const { unitOfCustomer } = require('../utils/billableUnit');
 const { parsePaging, INVALID_PAGING } = require('../utils/paging');
 const { parseOverviewFilter, reportsOf, monthsOf } = require('../utils/reportOverview');
 
@@ -48,6 +49,7 @@ async function roundingSettings() {
   const settings = await Settings.get();
   return {
     rounding: roundingRuleOf(settings),
+    billableUnit: settings.billableUnitMinutes,
     showRoundingNote: settings.showRoundingNote === true,
     // Your own details for the sender block of the PDF (utils/pdfGenerator.js)
     sender: { name: settings.senderName, address: settings.senderAddress, email: settings.senderEmail },
@@ -80,7 +82,7 @@ async function loadReport(req, res) {
     return null;
   }
 
-  const [stored, { rounding, showRoundingNote, sender }] = await Promise.all([
+  const [stored, { rounding, billableUnit, showRoundingNote, sender }] = await Promise.all([
     TimeEntry.getByCustomerIdInRange(customerId, period.range),
     roundingSettings(),
   ]);
@@ -92,7 +94,7 @@ async function loadReport(req, res) {
   // The files come out in the customer's own report language, else in the language of the app (lang of the query)
   const lang = customer.report_language ?? req.query.lang;
   const rows = group ? groupByTask(stored, period.timeZone) : stored;
-  return { customer, entries: withBilledHours(rows, rounding), grouped: group, period, amounts, rounding: ruleOfCustomer(customer, rounding), showRoundingNote, sender, lang };
+  return { customer, entries: withBilledHours(rows, rounding), grouped: group, period, amounts, rounding: ruleOfCustomer(customer, rounding), unit: unitOfCustomer(customer, billableUnit), showRoundingNote, sender, lang };
 }
 
 // Sends a report file. contentDisposition escapes quotes and adds a UTF-8 file name for names like "Łódź".
@@ -109,13 +111,13 @@ exports.generatePDF = async (req, res) => {
     const report = await loadReport(req, res);
     if (!report) return;
 
-    const { customer, entries, period, amounts, rounding, showRoundingNote, lang } = report;
+    const { customer, entries, period, amounts, rounding, unit, showRoundingNote, lang } = report;
     // Your logo is only needed here: the JSON report and the CSV do not carry your details
     const logo = await Logo.get();
     const sender = { ...report.sender, logo: logo?.data ?? null };
     const { month, year, timeZone } = period;
     // The rounded hours are always in the PDF; the sentence that names the rule only when the setting says so
-    const pdfBuffer = await generateReportPDF(entries, { customerName: customer.name, month, year, locale: lang, timeZone, rounding: showRoundingNote ? rounding : null, sender, ...(amounts && { amounts }) });
+    const pdfBuffer = await generateReportPDF(entries, { customerName: customer.name, month, year, locale: lang, timeZone, rounding: showRoundingNote ? rounding : null, unit, sender, ...(amounts && { amounts }) });
 
     // As a download, or with inline=1 to open in the browser (preview)
     sendFile(res, { body: pdfBuffer, contentType: 'application/pdf', customer, period, lang, extension: 'pdf', type: inline === '1' ? 'inline' : 'attachment' });
@@ -131,8 +133,8 @@ exports.exportCsv = async (req, res) => {
     const report = await loadReport(req, res);
     if (!report) return;
 
-    const { customer, entries, grouped, period, amounts, lang } = report;
-    const table = reportRows(entries, { customerName: customer.name, locale: lang, timeZone: period.timeZone, grouped, ...(amounts && { amounts }) });
+    const { customer, entries, grouped, period, amounts, unit, lang } = report;
+    const table = reportRows(entries, { customerName: customer.name, locale: lang, timeZone: period.timeZone, grouped, unit, ...(amounts && { amounts }) });
 
     sendFile(res, { body: toCsv(table, activateLocale(lang)), contentType: 'text/csv; charset=utf-8', customer, period, lang, extension: 'csv' });
   } catch (err) {
@@ -141,22 +143,40 @@ exports.exportCsv = async (req, res) => {
   }
 };
 
-// What the JSON report adds with amounts: an amount per entry, the currency, the total and one line per project
-// (strings with two decimals, rules in utils/amounts.js)
-function amountFields(entries) {
-  const { entryCents, projects, totalCents } = reportAmounts(entries);
-  return {
-    entries: entries.map((entry, index) => ({ ...entry, amount: decimal(entryCents[index]) })),
-    currency: CURRENCY,
-    totalAmount: decimal(totalCents),
-    projects: projects.map((project) => ({
-      projectId: project.projectId,
-      name: project.name,
-      hours: minutesToHours(project.minutes),
-      hourlyRate: decimal(project.rateCents),
-      amount: decimal(project.cents),
-    })),
+// The amount fields of the JSON report: an amount per entry, the currency and the total (strings with two decimals, rules in
+// utils/amounts.js)
+const amountFields = (entries, { entryCents, totalCents }) => ({
+  entries: entries.map((entry, index) => ({ ...entry, amount: decimal(entryCents[index]) })),
+  currency: CURRENCY,
+  totalAmount: decimal(totalCents),
+});
+
+// One line per project: its hours (rounded up to the unit, with a unit) and the adjustment the rounding made; with amounts
+// also its rate, amount and the adjustment's amount
+const projectLines = (projects, { amounts, unit }) => projects.map((project) => ({
+  projectId: project.projectId,
+  name: project.name,
+  hours: minutesToHours(project.minutes),
+  ...(unit > 0 && { adjustmentHours: minutesToHours(project.adjustmentMinutes) }),
+  ...(amounts && {
+    hourlyRate: decimal(project.rateCents),
+    amount: decimal(project.cents),
+    ...(unit > 0 && { adjustmentAmount: decimal(project.adjustmentCents) }),
+  }),
+}));
+
+// What the JSON report adds with amounts or a billable unit: the amount fields, the unit in minutes and the project lines
+// (with either). Also answers billedMinutes, the minutes of the projects (not part of the JSON), or null without a unit.
+function billingFields(entries, { amounts, unit }) {
+  if (!amounts && !unit) return { fields: {}, billedMinutes: null };
+  const money = reportAmounts(entries, unit);
+  const fields = {
+    ...(unit > 0 && { billableUnit: unit }),
+    ...(amounts && amountFields(entries, money)),
+    projects: projectLines(money.projects, { amounts, unit }),
   };
+  // With a unit the report's hours are the billed hours of its projects, so the lines and the total add up
+  return { fields, billedMinutes: unit > 0 ? money.projects.reduce((sum, project) => sum + project.minutes, 0) : null };
 }
 
 exports.getMonthlyReport = async (req, res) => {
@@ -186,6 +206,8 @@ exports.getMonthlyReport = async (req, res) => {
     // one (also for a month without entries). An unknown customer gets the global rule.
     const entries = withBilledHours(group ? groupByTask(stored, period.timeZone) : stored, settings.rounding);
     const rounding = ruleOfCustomer(customer, settings.rounding);
+    const unit = unitOfCustomer(customer, settings.billableUnit);
+    const { fields: billing, billedMinutes } = billingFields(entries, { amounts, unit });
 
     res.json({
       customerId,
@@ -194,9 +216,9 @@ exports.getMonthlyReport = async (req, res) => {
       status,
       entries,
       ...(rounding && { rounding }),
-      ...(amounts && amountFields(entries)),
-      // The sum of the entries' whole minutes, so it equals the time the rows add up to
-      totalHours: minutesToHours(entries.reduce((sum, entry) => sum + reportMinutes(entry), 0))
+      ...billing,
+      // The sum of the entries' whole minutes, so it equals the time the rows add up to; with a unit, the billed minutes of the projects
+      totalHours: minutesToHours(billedMinutes ?? entries.reduce((sum, entry) => sum + reportMinutes(entry), 0))
     });
   } catch (err) {
     console.error(err);
@@ -236,12 +258,12 @@ exports.getOverview = async (req, res) => {
   }
 
   try {
-    const [entries, statuses, { rounding }] = await Promise.all([
+    const [entries, statuses, { rounding, billableUnit }] = await Promise.all([
       TimeEntry.forOverview(filter.customerId),
       ReportStatus.list(),
       roundingSettings(),
     ]);
-    const reports = reportsOf(entries, rounding, filter.timeZone);
+    const reports = reportsOf(entries, rounding, filter.timeZone, billableUnit);
     const shown = filter.period ? reports.filter((r) => r.year === filter.period.year && r.month === filter.period.month) : reports;
     const statusOf = new Map(statuses.map((s) => [`${s.customer_id}-${s.year}-${s.month}`, s.status]));
     const { limit, offset } = paging;

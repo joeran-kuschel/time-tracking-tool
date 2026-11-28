@@ -226,3 +226,84 @@ describe('reportRows grouped by task', () => {
     expect(reportRows([priced], { ...options, amounts: true }).rows[0].slice(5)).toEqual([{ number: '1.75' }, { number: '80.00' }, { number: '140.00' }]);
   });
 });
+
+describe('reportRows with a billable unit', () => {
+  const work = (overrides) => entry({ project_id: 1, hourly_rate: '60.00', end_time: '2026-09-21T08:20:00Z', ...overrides });
+  const withUnit = { ...options, unit: 60 };
+
+  test('is the table as before without a unit, or with 0', () => {
+    const list = [work()];
+
+    expect(reportRows(list, { ...options, unit: 0 })).toEqual(reportRows(list, options));
+    expect(reportRows(list, { ...options, unit: 0, amounts: true })).toEqual(reportRows(list, { ...options, amounts: true }));
+  });
+
+  test('adds one row per rounded project after the entries, with the adjustment hours', () => {
+    const { rows } = reportRows([work(), work({ start_time: '2026-09-22T08:00:00Z', end_time: '2026-09-22T08:20:00Z' })], withUnit);
+
+    expect(rows).toHaveLength(3);
+    expect(rows[2]).toEqual([
+      { text: '' }, { text: '' }, { text: '' }, { text: 'Muster GmbH' }, { text: 'Website' }, { text: 'Rounding up to 1 hour' }, { number: '0.33' },
+    ]);
+  });
+
+  test('the hours of the rows add up to the billed hours of the projects', () => {
+    const list = [work(), work({ start_time: '2026-09-22T08:00:00Z', end_time: '2026-09-22T08:10:00Z' }), work({ project_id: 2, project_name: 'App', end_time: '2026-09-21T09:00:00Z' })];
+
+    const { rows } = reportRows(list, { ...withUnit, amounts: true });
+    const hours = rows.map((row) => Number(row[6].number)).reduce((sum, h) => sum + h, 0);
+
+    // Website 30 min -> 60, App exactly 60: 2 hours (the 0.33 + 0.17 + 0.50 + 1 = 2.00 of the rows)
+    expect(hours).toBeCloseTo(2, 5);
+    expect(rows).toHaveLength(4);
+  });
+
+  test('a project exactly on the unit gets no adjustment row', () => {
+    const { rows } = reportRows([work({ end_time: '2026-09-21T09:00:00Z' })], withUnit);
+
+    expect(rows).toHaveLength(1);
+  });
+
+  test('with amounts the adjustment row has the amount and an empty rate; the amounts add up to the billed amount', () => {
+    const { rows } = reportRows([work()], { ...withUnit, amounts: true });
+
+    // 20 min at 60.00 = 20.00; billed 60 min = 60.00, adjustment 40.00
+    expect(rows[0].slice(6)).toEqual([{ number: '0.33' }, { number: '60.00' }, { number: '20.00' }]);
+    expect(rows[1].slice(5)).toEqual([{ text: 'Rounding up to 1 hour' }, { number: '0.67' }, { text: '' }, { number: '40.00' }]);
+    expect(Number(rows[0][8].number) + Number(rows[1][8].number)).toBe(60);
+  });
+
+  test('has as many cells as the header in every row, with and without amounts', () => {
+    for (const amounts of [false, true]) {
+      const { headers, rows } = reportRows([work()], { ...withUnit, amounts });
+
+      expect(rows.every((row) => row.length === headers.length)).toBe(true);
+    }
+  });
+
+  test('names the adjustment in German with a decimal comma', () => {
+    const { rows } = reportRows([work()], { ...withUnit, locale: 'de', amounts: true });
+
+    expect(rows[1].slice(5)).toEqual([{ text: 'Aufrundung auf 1 Stunde' }, { number: '0,67' }, { text: '' }, { number: '40,00' }]);
+  });
+
+  test('names the half hour for a unit of 30', () => {
+    const { rows } = reportRows([work({ end_time: '2026-09-21T08:40:00Z' })], { ...options, unit: 30 });
+
+    expect(rows[1][5]).toEqual({ text: 'Rounding up to 0.5 hours' });
+    expect(rows[1][6]).toEqual({ number: '0.33' });
+  });
+
+  test('grouped by task, the adjustment row has no Start and End columns and an empty task', () => {
+    const { headers, rows } = reportRows([work({ task: 'Fix' })], { ...withUnit, grouped: true });
+
+    expect(headers).toEqual(['Date', 'Customer', 'Project', 'Task', 'Description', 'Hours']);
+    expect(rows[1]).toEqual([{ text: '' }, { text: 'Muster GmbH' }, { text: 'Website' }, { text: '' }, { text: 'Rounding up to 1 hour' }, { number: '0.67' }]);
+  });
+
+  test('a running entry or one ending before its start gets no adjustment row', () => {
+    const { rows } = reportRows([work({ end_time: null }), work({ project_id: 2, end_time: '2026-09-21T07:00:00Z' })], withUnit);
+
+    expect(rows).toHaveLength(2);
+  });
+});

@@ -6,6 +6,7 @@ const { activateLocale } = require('../i18n');
 const { formatDuration, reportMinutes } = require('./hours');
 const { reportAmounts, formatMoney } = require('./amounts');
 const { rowText } = require('./tasks');
+const { unitNote, adjustmentLabel } = require('./billableUnit');
 
 function reportFileName(customerName, month, year, locale, extension = 'pdf') {
   activateLocale(locale);
@@ -49,6 +50,8 @@ const PROJECT_COLUMNS = [
   { key: 'rate', x: 260, width: 65, align: 'right' },
   { key: 'amount', x: 335, width: 75, align: 'right' },
 ];
+// Without amounts, a billable unit still has the per project block, with the hours only
+const PROJECT_COLUMNS_HOURS = PROJECT_COLUMNS.filter((column) => column.key === 'project' || column.key === 'hours');
 const columnsFor = (showAmounts) => (showAmounts ? COLUMNS_WITH_AMOUNTS : COLUMNS);
 const ROW_GAP = 6;
 const TOTAL_HEIGHT = 30;
@@ -140,7 +143,7 @@ function drawSender(doc, sender) {
   doc.moveDown(2);
 }
 
-function drawTitle(doc, { customerName, month, year, rounding }) {
+function drawTitle(doc, { customerName, month, year, rounding, unit }) {
   doc.fontSize(20).font(FONTS.bold.name);
   doc.text(i18n._({ id: 'report.title', message: 'TIME REPORT' }), { align: 'center' });
 
@@ -148,10 +151,9 @@ function drawTitle(doc, { customerName, month, year, rounding }) {
   const monthName = i18n.date(new Date(Date.UTC(year, month - 1, 1)), { month: 'long', year: 'numeric', timeZone: 'UTC' });
   doc.text(monthName, { align: 'center' });
   doc.text(i18n._({ id: 'report.customer', message: 'Customer: {customerName}' }, { customerName }), { align: 'center' });
-  const note = rounding && roundingNote(rounding);
-  if (note) {
-    doc.fontSize(10);
-    doc.text(note, { align: 'center' });
+  doc.fontSize(10);
+  for (const note of [rounding && roundingNote(rounding), unitNote(unit)]) {
+    if (note) doc.text(note, { align: 'center' });
   }
   doc.moveDown(1);
 }
@@ -208,8 +210,11 @@ function drawTotal(doc, { minutes, cents }, y, showAmounts) {
   }
 }
 
-// The block after the table: hours, rate and amount per project, in the order the projects first appear
-function drawProjects(doc, projects, y) {
+// The block after the table: hours, rate and amount per project, in the order the projects first appear. With a billable
+// unit the hours are the rounded ones, and a project that was rounded up gets a line below it with the adjustment, so the
+// entries, the adjustments and the total add up. Without amounts (a unit only) there are the hours only.
+function drawProjects(doc, projects, y, { amounts, unit }) {
+  const columns = amounts ? PROJECT_COLUMNS : PROJECT_COLUMNS_HOURS;
   let top = y + 2 * ROW_GAP;
   if (top + PROJECTS_MIN_HEIGHT > pageBottom(doc)) {
     doc.addPage();
@@ -217,14 +222,23 @@ function drawProjects(doc, projects, y) {
   }
   doc.fontSize(11).font(FONTS.bold.name);
   doc.text(i18n._({ id: 'report.projects', message: 'Per project' }), TABLE_LEFT, top);
-  top = drawTableHeader(doc, top + 18, PROJECT_COLUMNS);
+  top = drawTableHeader(doc, top + 18, columns);
   for (const project of projects) {
     top = drawRow(doc, {
       project: project.name,
       hours: formatDuration(project.minutes),
       rate: `${formatMoney(project.rateCents)}/h`,
       amount: formatMoney(project.cents),
-    }, top, PROJECT_COLUMNS);
+    }, top, columns);
+    if (project.adjustmentMinutes > 0) {
+      top = drawRow(doc, {
+        project: adjustmentLabel(unit),
+        hours: `+${formatDuration(project.adjustmentMinutes)}`,
+        rate: '',
+        // The amount can be negative when many tiny entries were each rounded up to a cent, so the sign follows the value
+        amount: `${project.adjustmentCents < 0 ? '-' : '+'}${formatMoney(Math.abs(project.adjustmentCents))}`,
+      }, top, columns);
+    }
   }
   return top;
 }
@@ -242,9 +256,10 @@ function entryCells(entry, timeZone, cents) {
 // All texts are translated synchronously after activateLocale, see src/i18n.js.
 // timeZone: the browser's, so dates show as on the Reports page.
 // rounding: { minutes, direction } when the hours of the entries are rounded (billed_hours); the title names the rule.
+// unit: the billable unit in minutes (0 for none): the hours of each project are rounded up to it, see utils/billableUnit.js.
 // sender: { name, address, email, logo } (your own details, each a text or null; the logo is an image Buffer) for the block
 // at the top, see drawSender.
-function generateReportPDF(entries, { customerName, month, year, locale, timeZone = 'UTC', amounts = false, rounding = null, sender = null }) {
+function generateReportPDF(entries, { customerName, month, year, locale, timeZone = 'UTC', amounts = false, rounding = null, unit = 0, sender = null }) {
   return new Promise((resolve, reject) => {
     try {
       activateLocale(locale);
@@ -255,15 +270,16 @@ function generateReportPDF(entries, { customerName, month, year, locale, timeZon
       doc.on('end', () => resolve(Buffer.concat(chunks)));
 
       drawSender(doc, sender);
-      drawTitle(doc, { customerName, month, year, rounding });
+      drawTitle(doc, { customerName, month, year, rounding, unit });
       const columns = columnsFor(amounts);
-      const money = amounts ? reportAmounts(entries) : null;
+      const money = amounts || unit > 0 ? reportAmounts(entries, unit) : null;
       let y = drawTableHeader(doc, doc.y, columns);
       entries.forEach((entry, index) => {
-        y = drawRow(doc, entryCells(entry, timeZone, money?.entryCents[index]), y, columns);
+        y = drawRow(doc, entryCells(entry, timeZone, amounts ? money.entryCents[index] : undefined), y, columns);
       });
-      if (money) y = drawProjects(doc, money.projects, y);
-      const totalMinutes = entries.reduce((sum, entry) => sum + reportMinutes(entry), 0);
+      if (money) y = drawProjects(doc, money.projects, y, { amounts, unit });
+      // With a unit the total is the sum of the rounded projects
+      const totalMinutes = unit > 0 ? money.projects.reduce((sum, project) => sum + project.minutes, 0) : entries.reduce((sum, entry) => sum + reportMinutes(entry), 0);
       drawTotal(doc, { minutes: totalMinutes, cents: money?.totalCents }, y, amounts);
 
       doc.end();

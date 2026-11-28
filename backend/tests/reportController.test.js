@@ -48,7 +48,7 @@ describe('reportController.generatePDF', () => {
 
     await controller.generatePDF({ params: { customerId: '1' }, query: { month: '3', year: '2026', lang: 'en' } }, res);
 
-    expect(generateReportPDF).toHaveBeenCalledWith([{ id: 1 }], { customerName: 'Muster', month: 3, year: 2026, locale: 'en', timeZone: 'UTC', rounding: null, sender: { name: undefined, address: undefined, email: undefined, logo: null } });
+    expect(generateReportPDF).toHaveBeenCalledWith([{ id: 1 }], { customerName: 'Muster', month: 3, year: 2026, locale: 'en', timeZone: 'UTC', rounding: null, unit: 0, sender: { name: undefined, address: undefined, email: undefined, logo: null } });
     expect(res.headers['Content-Disposition']).toBe('attachment; filename=time-report-Muster-2026-3.pdf');
   });
 
@@ -1127,5 +1127,188 @@ describe('reportController with the report language of a customer', () => {
 
     expect(res.status).not.toHaveBeenCalledWith(500);
     expect(res.json.mock.calls[0][0]).not.toHaveProperty('lang');
+  });
+});
+
+describe('reportController with a billable unit', () => {
+  const work = (id, projectId, name, rate, start, end, extra = {}) => ({ id, project_id: projectId, project_name: name, hourly_rate: rate, description: null, start_time: `2026-03-${start}Z`, end_time: end ? `2026-03-${end}Z` : null, ...extra });
+  const entries = [
+    work(1, 1, 'Web', '90.00', '02T08:00:00', '02T08:40:00'),
+    work(2, 2, 'App', '50.00', '03T08:00:00', '03T08:10:00'),
+    work(3, 1, 'Web', '90.00', '04T08:00:00', '04T08:30:00'),
+  ];
+  const request = (query = {}) => ({ params: { customerId: '1' }, query: { month: '3', year: '2026', ...query } });
+  const withUnit = (unit, extra = {}) => Settings.get.mockResolvedValue({ ...NO_ROUNDING, billableUnitMinutes: unit, ...extra });
+  const json = async (query, list = entries) => {
+    TimeEntry.getByCustomerIdInRange.mockResolvedValue(list);
+    const res = mockResponse();
+    await controller.getMonthlyReport(request(query), res);
+    return res.json.mock.calls[0][0];
+  };
+
+  beforeEach(() => {
+    Customer.getById.mockResolvedValue({ id: 1, name: 'Muster' });
+    ReportStatus.get.mockResolvedValue('draft');
+    TimeEntry.getByCustomerIdInRange.mockResolvedValue(entries);
+    generateReportPDF.mockClear();
+  });
+
+  test('the JSON report is unchanged with a unit of 0', async () => {
+    withUnit(0);
+
+    const body = await json();
+
+    expect(Object.keys(body)).toEqual(['customerId', 'month', 'year', 'status', 'entries', 'totalHours']);
+    expect(body.totalHours).toBe('1.33');
+  });
+
+  test('without amounts, it names the unit and has projects with hours and adjustment only; the total is the billed hours', async () => {
+    withUnit(60);
+
+    const body = await json();
+
+    expect(body.billableUnit).toBe(60);
+    expect(body.projects).toEqual([
+      { projectId: 1, name: 'Web', hours: '2.00', adjustmentHours: '0.83' },
+      { projectId: 2, name: 'App', hours: '1.00', adjustmentHours: '0.83' },
+    ]);
+    // 70 minutes -> 120 and 10 -> 60: 3 hours
+    expect(body.totalHours).toBe('3.00');
+    expect(body).not.toHaveProperty('totalAmount');
+    expect(body.entries).toBe(entries);
+  });
+
+  test('with amounts, the amount of a project is the billed hours x its rate and the total is the sum of the projects', async () => {
+    withUnit(60);
+
+    const body = await json({ amounts: '1' });
+
+    expect(body.projects).toEqual([
+      { projectId: 1, name: 'Web', hours: '2.00', adjustmentHours: '0.83', hourlyRate: '90.00', amount: '180.00', adjustmentAmount: '75.00' },
+      { projectId: 2, name: 'App', hours: '1.00', adjustmentHours: '0.83', hourlyRate: '50.00', amount: '50.00', adjustmentAmount: '41.67' },
+    ]);
+    expect(body.totalAmount).toBe('230.00');
+    expect(body.entries.map((entry) => entry.amount)).toEqual(['60.00', '8.33', '45.00']);
+    const entryTotal = body.entries.reduce((sum, entry) => sum + Number(entry.amount), 0);
+    const adjustments = body.projects.reduce((sum, p) => sum + Number(p.adjustmentAmount), 0);
+    expect(entryTotal + adjustments).toBeCloseTo(230, 2);
+  });
+
+  test('a half hour unit', async () => {
+    withUnit(30);
+
+    const body = await json({ amounts: '1' });
+
+    expect(body.billableUnit).toBe(30);
+    expect(body.projects.map((p) => p.hours)).toEqual(['1.50', '0.50']);
+    expect(body.totalHours).toBe('2.00');
+  });
+
+  test('a project exactly on the unit has an adjustment of 0.00', async () => {
+    withUnit(60);
+
+    const body = await json({ amounts: '1' }, [work(1, 1, 'Web', '80.00', '02T08:00:00', '02T09:00:00')]);
+
+    expect(body.projects).toEqual([{ projectId: 1, name: 'Web', hours: '1.00', adjustmentHours: '0.00', hourlyRate: '80.00', amount: '80.00', adjustmentAmount: '0.00' }]);
+    expect(body.totalHours).toBe('1.00');
+  });
+
+  test('a month without entries has the unit, no projects and 0 hours', async () => {
+    withUnit(60);
+
+    const body = await json({ amounts: '1' }, []);
+
+    expect(body).toMatchObject({ billableUnit: 60, projects: [], totalHours: '0.00', totalAmount: '0.00' });
+  });
+
+  test('only a running entry has 0 hours and no adjustment', async () => {
+    withUnit(60);
+
+    const body = await json({}, [work(1, 1, 'Web', '80.00', '02T08:00:00', null)]);
+
+    expect(body.projects).toEqual([{ projectId: 1, name: 'Web', hours: '0.00', adjustmentHours: '0.00' }]);
+    expect(body.totalHours).toBe('0.00');
+  });
+
+  test('an entry that ends before it starts counts 0 hours toward its project', async () => {
+    withUnit(60);
+
+    const body = await json({}, [work(1, 1, 'Web', '80.00', '02T09:00:00', '02T08:00:00'), work(2, 1, 'Web', '80.00', '03T08:00:00', '03T08:10:00')]);
+
+    expect(body.projects[0]).toMatchObject({ hours: '1.00', adjustmentHours: '0.83' });
+  });
+
+  test('rounds the entries first and then the project', async () => {
+    withUnit(60, { roundingMinutes: 15, roundingDirection: 'up' });
+    // 10 minutes each, three entries: 3 x 0:15 = 0:45 -> 1:00
+    const three = [2, 3, 4].map((day) => work(day, 1, 'Web', '80.00', `0${day}T08:00:00`, `0${day}T08:10:00`));
+
+    const body = await json({ amounts: '1' }, three);
+
+    expect(body.rounding).toEqual({ minutes: 15, direction: 'up' });
+    expect(body.projects[0]).toMatchObject({ hours: '1.00', adjustmentHours: '0.25', amount: '80.00', adjustmentAmount: '20.00' });
+    expect(body.totalHours).toBe('1.00');
+  });
+
+  test('sums the hours per task before the unit with group=task', async () => {
+    withUnit(60);
+    const tasks = [
+      work(1, 1, 'Web', '80.00', '02T08:00:00', '02T08:20:00', { task: 'Fix' }),
+      work(2, 1, 'Web', '80.00', '02T10:00:00', '02T10:20:00', { task: 'fix' }),
+    ];
+
+    const grouped = await json({ group: 'task', amounts: '1' }, tasks);
+    const detailed = await json({ amounts: '1' }, tasks);
+
+    expect(grouped.entries).toHaveLength(1);
+    // The project's hours and amount are the same; only the cents of the entry rows (and so of the adjustment) may differ by rounding
+    expect(grouped.projects.map(({ hours, amount }) => ({ hours, amount }))).toEqual(detailed.projects.map(({ hours, amount }) => ({ hours, amount })));
+    expect(grouped.totalHours).toBe(detailed.totalHours);
+    expect(grouped.totalAmount).toBe(detailed.totalAmount);
+  });
+
+  test('the PDF gets the unit of the settings, also without amounts', async () => {
+    withUnit(30);
+
+    await controller.generatePDF(request(), mockResponse());
+
+    expect(generateReportPDF.mock.calls[0][1]).toEqual(expect.objectContaining({ unit: 30 }));
+    expect(generateReportPDF.mock.calls[0][1]).not.toHaveProperty('amounts');
+  });
+
+  test('the PDF gets unit 0 when the setting is off or missing', async () => {
+    withUnit(0);
+    await controller.generatePDF(request(), mockResponse());
+    withUnit(undefined);
+    await controller.generatePDF(request(), mockResponse());
+
+    expect(generateReportPDF.mock.calls.map((call) => call[1].unit)).toEqual([0, 0]);
+  });
+
+  test('the CSV has the adjustment rows only with a unit', async () => {
+    const csv = async () => {
+      const res = mockResponse();
+      await controller.exportCsv(request({ lang: 'en' }), res);
+      return res.send.mock.calls[0][0].split('\r\n');
+    };
+    withUnit(0);
+    const plain = await csv();
+    withUnit(60);
+    const rounded = await csv();
+
+    expect(plain.filter(Boolean)).toHaveLength(4);
+    expect(rounded.filter(Boolean).slice(4)).toEqual([',,,Muster,Web,Rounding up to 1 hour,0.83', ',,,Muster,App,Rounding up to 1 hour,0.83']);
+  });
+
+  test('the hours of the JSON report equal the hours of the CSV', async () => {
+    withUnit(60);
+    const res = mockResponse();
+    await controller.exportCsv(request({ lang: 'en' }), res);
+    const lines = res.send.mock.calls[0][0].split('\r\n').slice(1).filter(Boolean);
+    const csvHours = lines.reduce((sum, line) => sum + Number(line.split(',').at(-1)), 0);
+
+    const body = await json();
+
+    expect(csvHours).toBeCloseTo(Number(body.totalHours), 1);
   });
 });

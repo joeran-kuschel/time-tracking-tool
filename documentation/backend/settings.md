@@ -23,6 +23,7 @@ saved then. `500` when the database fails.
 | `showAmounts` | `show_amounts` | `true` or `false` | `false` | Reports start with hourly rates and amounts ([Reports page](../ui/reports.md)) |
 | `roundingMinutes` | `rounding_minutes` | `0`, `5`, `10`, `15`, `30` or `60` (a number) | `0` | The step the hours of an entry are rounded to in reports; 0 is no rounding ([Rounding](reports.md#rounding)) |
 | `roundingDirection` | `rounding_direction` | `"up"` or `"nearest"` | `"up"` | Whether an entry is rounded up or to the nearest step; without effect while the step is 0 |
+| `billableUnitMinutes` | `billable_unit_minutes` | `0`, `30` or `60` (a number) | `0` | The smallest billable unit: the hours of each project in a month are rounded up to it in reports; 0 is no unit ([Billable unit](reports.md#billable-unit)) |
 | `showRoundingNote` | `show_rounding_note` | `true` or `false` | `false` | The Reports page and the PDF name the rounding rule in a sentence; without effect while the step is 0 |
 | `weekStart` | `week_start` | `"monday"` or `"sunday"` | `"monday"` | The day the weeks of the Dashboard and the *This week* and *Last week* choices of the Entries page start on. The server does not use it: months and reports stay calendar months ([Settings page](../ui/settings.md)) |
 | `senderName` | `sender_name` | `null` or a text of 1 to 100 characters, one line, trimmed | `null` | Your name or business name for the sender block of the PDF report ([Reports](reports.md#pdf-report)) |
@@ -92,7 +93,7 @@ dependency), which keeps other websites from using the session with a plain HTML
 
 ## Storage
 
-`backend/migrations/005_settings.sql` creates the table `settings` (`006_settings_show_amounts.sql`, `007_settings_rounding.sql`, `008_settings_rounding_steps.sql` and `010_settings_default_hourly_rate.sql`, `012_settings_week_start.sql`, `013_settings_sender_details.sql`, `015_settings_invoicing.sql` and `016_invoice_details.sql` add the columns and the steps): a single row (`id` is always 1, enforced by a
+`backend/migrations/005_settings.sql` creates the table `settings` (`006_settings_show_amounts.sql`, `007_settings_rounding.sql`, `008_settings_rounding_steps.sql` and `010_settings_default_hourly_rate.sql`, `012_settings_week_start.sql`, `013_settings_sender_details.sql`, `015_settings_invoicing.sql`, `016_invoice_details.sql` and `020_billable_unit.sql` add the columns and the steps): a single row (`id` is always 1, enforced by a
 `CHECK`) with one typed column per option, each with its default. The row is created on the first read, so a fresh
 install behaves as before and every option has its default until something is saved. `models/Settings.js` creates the row
 on first use and updates it.
