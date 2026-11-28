@@ -1490,3 +1490,127 @@ describe('reportController with a billable unit', () => {
     expect(csvHours).toBeCloseTo(Number(body.totalHours), 1);
   });
 });
+
+describe('reportController.exportAllCsv', () => {
+  const entry = (id, customer, own = {}) => ({
+    id, customer_id: customer, customer_name: `K${customer}`, project_id: id, project_name: `P${id}`, description: `E${id}`,
+    start_time: `2026-03-0${id}T08:00:00Z`, end_time: `2026-03-0${id}T09:10:00Z`, ...own,
+  });
+  const request = (query = {}) => ({ query: { month: '3', year: '2026', lang: 'en', ...query } });
+  const call = async (entries, query, settings = {}) => {
+    TimeEntry.getInRange.mockReset().mockResolvedValue(entries);
+    Settings.get.mockResolvedValue({ ...NO_ROUNDING, ...settings });
+    const res = mockResponse();
+    await controller.exportAllCsv(request(query), res);
+    return res;
+  };
+  const rows = (res) => res.send.mock.calls[0][0].slice(1).split('\r\n').slice(1, -1);
+
+  beforeEach(() => jest.spyOn(console, 'error').mockImplementation(() => {}));
+  afterEach(() => console.error.mockRestore());
+
+  test('asks for the month in the time zone of the browser', async () => {
+    await call([entry(1, 1)], { month: '10', tz: 'Europe/Berlin' });
+
+    expect(TimeEntry.getInRange).toHaveBeenCalledWith('2026-09-30T22:00:00.000Z', '2026-10-31T23:00:00.000Z', 'Europe/Berlin');
+  });
+
+  test.each([{ month: '13' }, { month: undefined }, { year: 'x' }])('answers 400 for an invalid month %p', async (query) => {
+    const res = await call([entry(1, 1)], query);
+
+    expect(res.status).toHaveBeenCalledWith(400);
+    expect(TimeEntry.getInRange).not.toHaveBeenCalled();
+  });
+
+  test('answers 404 for a month without entries', async () => {
+    const res = await call([]);
+
+    expect(res.status).toHaveBeenCalledWith(404);
+    expect(res.send).not.toHaveBeenCalled();
+  });
+
+  test('answers 500 when the entries cannot be read', async () => {
+    TimeEntry.getInRange.mockReset().mockRejectedValue(new Error('db down'));
+    const res = mockResponse();
+
+    await controller.exportAllCsv(request(), res);
+
+    expect(res.status).toHaveBeenCalledWith(500);
+    expect(res.json).toHaveBeenCalledWith({ error: 'Failed to export CSV report' });
+  });
+
+  test('answers 500 when the settings cannot be read', async () => {
+    TimeEntry.getInRange.mockReset().mockResolvedValue([entry(1, 1)]);
+    Settings.get.mockRejectedValue(new Error('db down'));
+    const res = mockResponse();
+
+    await controller.exportAllCsv(request(), res);
+
+    expect(res.status).toHaveBeenCalledWith(500);
+  });
+
+  test('lists the entries newest first, each with the name of its customer', async () => {
+    const res = await call([entry(1, 1), entry(2, 2), entry(3, 1)]);
+
+    expect(rows(res).map((r) => r.split(',').slice(0, 4).join(','))).toEqual([
+      '2026-03-03,08:00,09:10,K1', '2026-03-02,08:00,09:10,K2', '2026-03-01,08:00,09:10,K1',
+    ]);
+  });
+
+  test('rounds by the global rule for customers without their own', async () => {
+    const res = await call([entry(1, 1)], {}, { roundingMinutes: 30, roundingDirection: 'up' });
+
+    expect(rows(res)[0]).toMatch(/,1\.50$/);
+  });
+
+  test('rounds each customer by its own rule, also when the global rule is off', async () => {
+    const own = { customer_rounding_minutes: 60, customer_rounding_direction: 'up' };
+    const res = await call([entry(1, 1), entry(2, 2, own)]);
+
+    expect(rows(res).map((r) => r.split(',').pop())).toEqual(['2.00', '1.17']);
+  });
+
+  test('a customer rule of its own wins over the global rule', async () => {
+    const own = { customer_rounding_minutes: 15, customer_rounding_direction: 'nearest' };
+    const res = await call([entry(1, 1, own), entry(2, 2)], {}, { roundingMinutes: 60, roundingDirection: 'up' });
+
+    expect(rows(res).map((r) => r.split(',').pop())).toEqual(['2.00', '1.25']);
+  });
+
+  test('adds an adjustment row per customer and project with the global billable unit', async () => {
+    const res = await call([entry(1, 1), entry(2, 2)], {}, { billableUnitMinutes: 60 });
+
+    const adjustments = rows(res).filter((r) => r.includes('Rounding up to 1 hour'));
+    expect(adjustments.map((r) => r.split(',')[3])).toEqual(['K2', 'K1']);
+  });
+
+  test('a customer without a unit of its own gets the global one, one with unit 0 gets none', async () => {
+    const res = await call([entry(1, 1), entry(2, 2, { customer_billable_unit_minutes: 0 })], {}, { billableUnitMinutes: 60 });
+
+    const adjustments = rows(res).filter((r) => r.includes('Rounding up'));
+    expect(adjustments).toHaveLength(1);
+    expect(adjustments[0]).toContain(',K1,');
+  });
+
+  test('the unit of a customer is applied to its own projects only', async () => {
+    const res = await call([entry(1, 1, { customer_billable_unit_minutes: 30 }), entry(2, 2)]);
+
+    const adjustments = rows(res).filter((r) => r.includes('Rounding up'));
+    expect(adjustments).toHaveLength(1);
+    expect(adjustments[0]).toContain('Rounding up to 0.5 hours');
+  });
+
+  test('keeps a running entry with an empty end and 0 hours', async () => {
+    const res = await call([entry(1, 1, { end_time: null })]);
+
+    expect(rows(res)).toEqual(['2026-03-01,08:00,,K1,P1,E1,0.00']);
+  });
+
+  test('a customer without entries in the month does not appear', async () => {
+    Customer.getAll = jest.fn();
+    const res = await call([entry(1, 1)]);
+
+    expect(res.send.mock.calls[0][0]).not.toContain('K2');
+    expect(Customer.getAll).not.toHaveBeenCalled();
+  });
+});

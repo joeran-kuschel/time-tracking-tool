@@ -246,6 +246,17 @@ With a rounding rule the **Hours** column (and the amount columns) hold the roun
 exact. The file has no note about the rule, because an extra line would break sorting and importing in spreadsheets: the
 Reports page and the PDF can name it (setting `showRoundingNote`).
 
+### All customers
+
+`GET /api/reports/csv?month=M&year=YYYY&lang=de|en&tz=Europe/Berlin` (behind `requireAuth` like every `/api` route; declared before `/customer/:customerId`) downloads the entries of **all customers** that start in the month as one file, for bookkeeping. `exportAllCsv` in `reportController.js`; the columns are the customer CSV's, built by the same `reportRows`, with each row naming its own customer (`entry.customer_name`).
+
+- Newest first, like the customer file. The month limits follow `tz`. An invalid `month` or `year` answers `400` (the same text as the customer report), a month without entries `404` (*No time entries found for the specified month*), an error `500`.
+- **Language:** `lang` only (German for an unknown value). A customer's own [report language](customers.md#report-language) is ignored, because one file cannot have several languages.
+- **Rounding and unit:** each customer's own rounding rule and billable unit apply, as in its own file, so the hours of a customer in this file equal its monthly CSV. A customer's rounded-up project gets its own adjustment row naming the customer; projects of different customers are never added up (`unitOf(entry)` in `reportRows`).
+- **File name:** `time-report-all-customers-<year>-<month>.csv`, or `abrechnung-alle-kunden-<year>-<month>.csv` (message id `report.allCustomers` in `reportFileName`, called with no customer name).
+- Not supported: `amounts`, `group=task`, a free period and a project filter (the parameters are ignored).
+- The text cells have the same protection against formulas as in the customer file.
+
 ## Report list
 
 `GET /api/reports/overview` lists every report, that is every customer and month that has time entries, for the list on the Reports page ([Reports](../ui/reports.md#all-reports)). All parameters are optional: `customerId` and `month` (`YYYY-MM`) filter, `tz` is the browser's time zone (an unknown one falls back to UTC, see [Time zone](#time-zone)), and `limit` (1–200, default 50) and `offset` (default 0) page the list like the entry search. A bad value answers `400`; a customer that does not exist gives an empty list.

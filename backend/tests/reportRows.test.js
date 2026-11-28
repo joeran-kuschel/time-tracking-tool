@@ -258,6 +258,33 @@ describe('reportRows with a billable unit', () => {
     expect(rows).toHaveLength(4);
   });
 
+  describe('for the entries of several customers', () => {
+    const own = (customer, minutes, overrides) => work({ customer_id: customer, customer_name: `Kunde ${customer}`, end_time: `2026-09-21T08:${minutes}:00Z`, ...overrides });
+
+    test('names the customer of each row when no customer name is given', () => {
+      const { rows } = reportRows([own(1, 20), own(2, 40)], { locale: 'en', timeZone: 'UTC' });
+
+      expect(rows.map((row) => row[3].text)).toEqual(['Kunde 1', 'Kunde 2']);
+    });
+
+    test('rounds up with the unit of each customer, one adjustment row for each, naming the customer and the unit', () => {
+      const unitOf = (entry) => ({ 1: 60, 2: 30, 3: 0 })[entry.customer_id]
+      const { rows } = reportRows([own(1, 20), own(2, 20), own(3, 20)], { locale: 'en', timeZone: 'UTC', unitOf });
+
+      expect(rows.slice(3).map((row) => [row[3].text, row[5].text, row[6].number])).toEqual([
+        ['Kunde 1', 'Rounding up to 1 hour', '0.67'],
+        ['Kunde 2', 'Rounding up to 0.5 hours', '0.17'],
+      ]);
+    });
+
+    test('a project of one customer is not added up with the project of another one', () => {
+      const unitOf = () => 60
+      const { rows } = reportRows([own(1, 20, { project_id: 1 }), own(2, 20, { project_id: 1 })], { locale: 'en', timeZone: 'UTC', unitOf });
+
+      expect(rows).toHaveLength(4);
+    });
+  });
+
   describe('for a free period over several months', () => {
     // 20 minutes at the end of September, 20 at the start of October (Europe/Berlin: the 30th 23:50 UTC is already October 1st)
     const september = work({ start_time: '2026-09-21T08:00:00Z', end_time: '2026-09-21T08:20:00Z' });

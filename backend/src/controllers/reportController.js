@@ -15,7 +15,7 @@ const { reportAmounts, decimal, CURRENCY } = require('../utils/amounts');
 const { minutesToHours, reportMinutes } = require('../utils/hours');
 const { roundingRuleOf, ruleOfCustomer, withBilledHours } = require('../utils/rounding');
 const { groupByTask } = require('../utils/tasks');
-const { unitOfCustomer } = require('../utils/billableUnit');
+const { unitOfCustomer, unitOfEntry } = require('../utils/billableUnit');
 const { parsePaging, INVALID_PAGING } = require('../utils/paging');
 const { parseOverviewFilter, reportsOf, monthsOf } = require('../utils/reportOverview');
 
@@ -167,6 +167,33 @@ exports.exportCsv = async (req, res) => {
     const table = reportRows(entries, { customerName: customer.name, locale: lang, timeZone: period.timeZone, grouped, unit, perMonth: Boolean(period.from), ...(amounts && { amounts }) });
 
     sendFile(res, { body: toCsv(table, activateLocale(lang)), contentType: 'text/csv; charset=utf-8', customer, period, lang, extension: 'csv' });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Failed to export CSV report' });
+  }
+};
+
+// The entries of all customers of a month as one CSV file, newest first. Each customer's own rounding rule and billable unit
+// apply (like its own CSV), so the hours add up to the customers' files. The file follows lang, not the customers' report
+// languages. No amounts, free period or project filter.
+exports.exportAllCsv = async (req, res) => {
+  try {
+    const period = reportPeriod(req.query);
+    if (!period) {
+      return res.status(400).json(INVALID_PERIOD);
+    }
+    const [stored, { rounding, billableUnit }] = await Promise.all([
+      TimeEntry.getInRange(period.range.from, period.range.to, period.timeZone),
+      roundingSettings(),
+    ]);
+    if (stored.length === 0) {
+      return res.status(404).json({ error: 'No time entries found for the specified month' });
+    }
+    const lang = req.query.lang;
+    const entries = withBilledHours([...stored].reverse(), rounding);
+    const table = reportRows(entries, { locale: lang, timeZone: period.timeZone, unitOf: (entry) => unitOfEntry(entry, billableUnit) });
+
+    sendFile(res, { body: toCsv(table, activateLocale(lang)), contentType: 'text/csv; charset=utf-8', customer: { name: null }, period, lang, extension: 'csv' });
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: 'Failed to export CSV report' });

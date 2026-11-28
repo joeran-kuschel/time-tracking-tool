@@ -247,6 +247,18 @@ describe('api', () => {
     expect(append.mock.calls[0][0].download).toBe('report.csv')
   })
 
+  test('loads the CSV of all customers for a month with the language and the time zone', async () => {
+    const fetch = vi.fn().mockResolvedValue({ ok: true, status: 200, headers: new Headers(), blob: async () => new Blob() })
+    vi.stubGlobal('fetch', fetch)
+    URL.createObjectURL = vi.fn(() => 'blob:csv')
+    URL.revokeObjectURL = vi.fn()
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+
+    await api.downloadAllCSV(9, 2026, 'en')
+
+    expect(fetch.mock.calls[0][0]).toMatch(/\/reports\/csv\?month=9&year=2026&lang=en&tz=Europe%2FBerlin$/)
+  })
+
   test('loads the CSV of a free period with the dates, the language and the time zone, and of one project when given', async () => {
     const fetch = vi.fn().mockResolvedValue({ ok: true, status: 200, headers: new Headers(), blob: async () => new Blob() })
     vi.stubGlobal('fetch', fetch)
@@ -483,6 +495,7 @@ describe('login', () => {
     ['deleteLogo', []],
     ['downloadPDF', [1, 9, 2026, 'de']],
     ['downloadCSV', [1, 9, 2026, 'de']],
+    ['downloadAllCSV', [9, 2026, 'de']],
     ['downloadPeriodCSV', [1, '2026-09-01', '2026-09-30', 'de']],
     ['previewInvoice', [{ customerId: 1 }]],
     ['createInvoice', [{ customerId: 1 }]],

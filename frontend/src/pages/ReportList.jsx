@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
+import { ArrowDownTrayIcon } from '@heroicons/react/24/outline'
 import { msg } from '@lingui/core/macro'
 import { Plural, Trans, useLingui } from '@lingui/react/macro'
 import { api } from '../api'
@@ -42,6 +43,8 @@ function ReportList({ customers }) {
   const [loading, setLoading] = useState(false)
   const [loadingMore, setLoadingMore] = useState(false)
   const [run, error] = useAction()
+  const [runDownload, downloadError, clearDownloadError] = useAction()
+  const [downloading, setDownloading] = useState(false)
   const customerFieldId = useId()
   const monthFieldId = useId()
   const headingId = useId()
@@ -96,10 +99,19 @@ function ReportList({ customers }) {
   }
   // An empty choice ("All customers", "All months") leaves the parameter out
   const filter = (changes) => {
+    clearDownloadError()
     const next = { customer: customerParam, month: monthText, ...changes }
     setSearchParams(Object.fromEntries(Object.entries(next).filter(([, value]) => value)), { replace: true })
   }
   const hasFilter = Boolean(customerParam || monthText)
+
+  // The entries of all customers of the chosen month as one CSV file; one download at a time
+  const downloadAll = async () => {
+    if (downloading) return
+    setDownloading(true)
+    await runDownload(() => api.downloadAllCSV(period.month, period.year, i18n.locale), msg`CSV could not be downloaded.`, { 404: msg`There are no entries in this month.` })
+    setDownloading(false)
+  }
 
   const monthName = (year, month) => i18n.date(new Date(year, month - 1, 1), { month: 'long', year: 'numeric' })
   // The months that have reports; the month of the address is always one of the choices, so the select can show it
@@ -140,12 +152,20 @@ function ReportList({ customers }) {
             })}
           </select>
         </div>
+        {period && !customerParam && (
+          <button type="button" onClick={downloadAll} aria-disabled={downloading} className={`${ui.buttonSecondary} min-h-[2.75rem] aria-disabled:opacity-70`}>
+            <ArrowDownTrayIcon aria-hidden="true" className="h-4 w-4" />
+            <Trans>Download CSV of all customers</Trans>
+          </button>
+        )}
         {hasFilter && (
           <button type="button" onClick={() => setSearchParams('', { replace: true })} className={`${ui.buttonSecondary} min-h-[2.75rem]`}>
             <Trans>Reset filters</Trans>
           </button>
         )}
       </div>
+
+      <ErrorMessage message={downloadError} />
 
       {customerMissing && (
         <MissingRecord message={t`This customer does not exist (any more).`} to={reportListPath()} linkText={t`Back to Reports`} />
