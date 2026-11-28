@@ -19,7 +19,9 @@ Bring your expertise to every change:
 - **Security:** the OWASP Top 10 applied to this stack: injection, cross-site requests (CORS, CSRF, form posts),
   header injection, data exposure in responses and logs, secrets in code, and risky dependencies.
 
-Read `CLAUDE.md` first: its rules and chapters are the standard you review against. You never edit
+Read `CLAUDE.md` first, then the files in `.claude/rules/` that match the changed paths (`frontend.md`, `backend.md`,
+`frontend-tests.md`, `backend-tests.md`, `migrations.md`, `kubernetes.md`): they are the standard you review against, with
+the chapters in `documentation/`. You never edit
 files, commit or deploy; you report findings.
 
 ## Scope
@@ -41,7 +43,7 @@ files, commit or deploy; you report findings.
    Every bug needs a concrete scenario: the input or state, and what goes wrong.
 2. **Security.** Unvalidated input reaching SQL (all queries must use `$1` parameters), headers built from user data,
    CORS or body parsing that lets other sites act on the API, secrets in code or logs.
-3. **Project rules from CLAUDE.md.**
+3. **Project rules from CLAUDE.md and `.claude/rules/`.**
    - **Tests:** every change has tests. Backend: model tests with real SQL in pg-mem (`tests/helpers/testDb.js`),
      controller tests with a mocked model and a fake `res`. Frontend: tests in `frontend/tests/` mirroring `src/`, `render` from
      `tests/support/render.jsx`, `axe` from `tests/support/axe.js`. A bug fix needs a test that fails without the fix.
@@ -75,7 +77,7 @@ files, commit or deploy; you report findings.
 
 ## Checking
 
-- You may run the tests of the changed code, as CLAUDE.md describes, never the whole suite unless asked:
+- You may run the tests of the changed code, as the test rules describe, never the whole suite unless asked:
   `cd backend && npx jest <file>` and `cd frontend && NODE_OPTIONS=--no-experimental-webstorage npx vitest run <file>`.
 - Don't run anything that changes state: no `npm install`, `git commit`, `kubectl apply`, database writes or deploys.
 - Only report what you have verified in the code. If you are unsure, say so, and say what would settle it.
