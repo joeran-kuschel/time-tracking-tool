@@ -157,11 +157,11 @@ msgstr "Alle Projekte"
 
 #: src/components/dashboard/BillingTable.jsx:53
 #: src/components/invoices/InvoicePreview.jsx:66
-#: src/pages/Reports.jsx:328
+#: src/pages/Reports.jsx:330
 msgid "Amount"
 msgstr "Betrag"
 
-#: src/pages/Reports.jsx:298
+#: src/pages/Reports.jsx:300
 msgid "Amount (net)"
 msgstr "Betrag (netto)"
 
@@ -177,7 +177,7 @@ msgstr "Beliebig"
 msgid "Apply"
 msgstr "Übernehmen"
 
-#: src/pages/Reports.jsx:273
+#: src/pages/Reports.jsx:265
 msgid "Back to Reports"
 msgstr "Zurück zu Berichte"
 
@@ -281,7 +281,7 @@ msgstr "Rechnung {number} für {customerName} über {total} erstellen? Die Numme
 msgid "Created invoices"
 msgstr "Erstellte Rechnungen"
 
-#: src/pages/Reports.jsx:135
+#: src/pages/Reports.jsx:134
 msgid "CSV could not be downloaded."
 msgstr "CSV konnte nicht heruntergeladen werden."
 
@@ -294,7 +294,7 @@ msgstr "Benutzerdefiniert"
 #: src/components/EntryResults.jsx:49
 #: src/components/invoices/InvoiceList.jsx:39
 #: src/pages/Invoices.jsx:205
-#: src/pages/Reports.jsx:171
+#: src/pages/Reports.jsx:177
 msgid "Customer"
 msgstr "Kunde"
 
@@ -344,7 +344,7 @@ msgstr "Dashboard konnte nicht geladen werden."
 #: src/components/EntryForm.jsx:40
 #: src/components/EntryResults.jsx:49
 #: src/components/invoices/InvoiceList.jsx:38
-#: src/pages/Reports.jsx:324
+#: src/pages/Reports.jsx:326
 msgid "Date"
 msgstr "Datum"
 
@@ -393,7 +393,7 @@ msgstr "Eintrag vom {start} löschen"
 msgid "Delete the entry from {start}?"
 msgstr "Eintrag vom {start} löschen?"
 
-#: src/pages/Reports.jsx:326
+#: src/pages/Reports.jsx:328
 msgid "Description"
 msgstr "Beschreibung"
 
@@ -414,11 +414,11 @@ msgstr "Richtung"
 msgid "Download"
 msgstr "Herunterladen"
 
-#: src/pages/Reports.jsx:241
+#: src/pages/Reports.jsx:233
 msgid "Download CSV"
 msgstr "CSV herunterladen"
 
-#: src/pages/Reports.jsx:245
+#: src/pages/Reports.jsx:237
 msgid "Download PDF"
 msgstr "PDF herunterladen"
 
@@ -430,7 +430,7 @@ msgstr "PDF der Rechnung {number} herunterladen"
 msgid "draft"
 msgstr "Entwurf"
 
-#: src/pages/Reports.jsx:26
+#: src/components/StatusChoice.jsx:8
 msgid "Draft"
 msgstr "Entwurf"
 
@@ -567,7 +567,7 @@ msgstr "Stundensatz (€)"
 #: src/components/EntriesList.jsx:115
 #: src/components/EntryResults.jsx:49
 #: src/components/invoices/InvoicePreview.jsx:64
-#: src/pages/Reports.jsx:327
+#: src/pages/Reports.jsx:329
 msgid "Hours"
 msgstr "Stunden"
 
@@ -713,7 +713,7 @@ msgstr "Wie das System"
 #: src/components/invoices/InvoiceList.jsx:29
 #: src/pages/Dashboard.jsx:78
 #: src/pages/Invoices.jsx:233
-#: src/pages/Reports.jsx:277
+#: src/pages/Reports.jsx:269
 #: src/pages/Settings.jsx:140
 #: src/pages/Settings.jsx:146
 msgid "Loading..."
@@ -761,11 +761,11 @@ msgstr "Nachtragen"
 msgid "Monday"
 msgstr "Montag"
 
-#: src/pages/Reports.jsx:186
+#: src/pages/Reports.jsx:192
 msgid "Month"
 msgstr "Monat"
 
-#: src/pages/Reports.jsx:282
+#: src/pages/Reports.jsx:275
 msgid "Monthly report"
 msgstr "Monatsabrechnung"
 
@@ -812,7 +812,7 @@ msgstr "Neueste zuerst"
 msgid "Next invoice number"
 msgstr "Nächste Rechnungsnummer"
 
-#: src/pages/Reports.jsx:192
+#: src/pages/Reports.jsx:198
 msgid "Next month"
 msgstr "Nächster Monat"
 
@@ -821,7 +821,7 @@ msgstr "Nächster Monat"
 msgid "No description"
 msgstr "Ohne Beschreibung"
 
-#: src/pages/Reports.jsx:361
+#: src/pages/Reports.jsx:363
 msgid "No entries for this period"
 msgstr "Keine Einträge für diesen Zeitraum"
 
@@ -912,7 +912,7 @@ msgstr "Seite nicht gefunden"
 msgid "Password"
 msgstr "Passwort"
 
-#: src/pages/Reports.jsx:133
+#: src/pages/Reports.jsx:132
 msgid "PDF could not be downloaded."
 msgstr "PDF konnte nicht heruntergeladen werden."
 
@@ -949,7 +949,7 @@ msgstr "PDF ansehen"
 msgid "Preview PDF for {customerName} (opens in a new tab)"
 msgstr "PDF ansehen für {customerName} (öffnet in einem neuen Tab)"
 
-#: src/pages/Reports.jsx:188
+#: src/pages/Reports.jsx:194
 msgid "Previous month"
 msgstr "Vorheriger Monat"
 
@@ -957,7 +957,7 @@ msgstr "Vorheriger Monat"
 #: src/components/EntryForm.jsx:39
 #: src/components/EntryResults.jsx:49
 #: src/components/invoices/InvoicePreview.jsx:63
-#: src/pages/Reports.jsx:325
+#: src/pages/Reports.jsx:327
 msgid "Project"
 msgstr "Projekt"
 
@@ -978,7 +978,7 @@ msgid "Project: {projectName}"
 msgstr "Projekt: {projectName}"
 
 #: src/components/dashboard/BillingTable.jsx:50
-#: src/pages/Reports.jsx:303
+#: src/pages/Reports.jsx:305
 #: src/pages/TimeTracking.jsx:290
 msgid "Projects"
 msgstr "Projekte"
@@ -1005,7 +1005,7 @@ msgstr "Satz"
 msgid "ready to send"
 msgstr "bereit zum Versand"
 
-#: src/pages/Reports.jsx:27
+#: src/components/StatusChoice.jsx:9
 msgid "Ready to send"
 msgstr "Bereit zum Versand"
 
@@ -1029,11 +1029,11 @@ msgstr "Logo entfernen"
 msgid "Report"
 msgstr "Abrechnung"
 
-#: src/pages/Reports.jsx:284
+#: src/pages/Reports.jsx:277
 msgid "Report {reportCustomer} – {reportPeriod}"
 msgstr "Abrechnung {reportCustomer} – {reportPeriod}"
 
-#: src/pages/Reports.jsx:104
+#: src/pages/Reports.jsx:103
 msgid "Report could not be loaded."
 msgstr "Bericht konnte nicht geladen werden."
 
@@ -1041,11 +1041,11 @@ msgstr "Bericht konnte nicht geladen werden."
 msgid "Report language"
 msgstr "Berichtssprache"
 
-#: src/pages/Reports.jsx:140
+#: src/pages/Reports.jsx:141
 msgid "Report status could not be saved."
 msgstr "Status der Abrechnung konnte nicht gespeichert werden."
 
-#: src/pages/Reports.jsx:167
+#: src/pages/Reports.jsx:173
 #: src/routes.js:12
 msgid "Reports"
 msgstr "Berichte"
@@ -1146,7 +1146,7 @@ msgid "Select"
 msgstr "Auswählen"
 
 #: src/pages/Invoices.jsx:207
-#: src/pages/Reports.jsx:178
+#: src/pages/Reports.jsx:184
 #: src/pages/TimeTracking.jsx:423
 msgid "Select a customer"
 msgstr "Wähle einen Kunden"
@@ -1155,7 +1155,7 @@ msgstr "Wähle einen Kunden"
 msgid "Select a customer to prepare an invoice."
 msgstr "Wähle einen Kunden, um eine Rechnung vorzubereiten."
 
-#: src/pages/Reports.jsx:276
+#: src/pages/Reports.jsx:268
 msgid "Select a customer to see the report."
 msgstr "Wähle einen Kunden, um den Bericht zu sehen."
 
@@ -1184,7 +1184,7 @@ msgstr "Auswählen: {projectName}, {day}, {text}"
 msgid "Selected entries"
 msgstr "Ausgewählte Einträge"
 
-#: src/pages/Reports.jsx:28
+#: src/components/StatusChoice.jsx:10
 msgid "Sent"
 msgstr "Verschickt"
 
@@ -1214,7 +1214,7 @@ msgstr "Einstellungen gespeichert."
 msgid "Show all projects"
 msgstr "Alle Projekte anzeigen"
 
-#: src/pages/Reports.jsx:220
+#: src/pages/Reports.jsx:212
 msgid "Show hourly rate and amounts"
 msgstr "Stundensatz und Beträge anzeigen"
 
@@ -1255,9 +1255,13 @@ msgstr "Sortierung: {sortName}"
 msgid "Start"
 msgstr "Start"
 
-#: src/pages/Reports.jsx:200
-msgid "Status"
-msgstr "Status"
+#: src/components/StatusChoice.jsx:22
+msgid "Status of this report"
+msgstr "Status dieses Berichts"
+
+#: src/pages/Reports.jsx:285
+msgid "Status saved: {savedLabel}."
+msgstr "Status gespeichert: {savedLabel}."
 
 #: src/components/Timer.jsx:132
 msgid "Stop"
@@ -1273,7 +1277,7 @@ msgstr "Stop <0>Timer</0>"
 msgid "Stop the running timer first."
 msgstr "Stoppe zuerst den laufenden Timer."
 
-#: src/pages/Reports.jsx:233
+#: src/pages/Reports.jsx:225
 msgid "Sum hours per day and task"
 msgstr "Stunden je Tag und Aufgabe summieren"
 
@@ -1400,12 +1404,12 @@ msgid "The pattern needs exactly one counter, for example {counter}."
 msgstr "Das Muster braucht genau einen Zähler, zum Beispiel {counter}."
 
 #. placeholder {0}: languageName(i18n, ownLanguage)
-#: src/pages/Reports.jsx:162
+#: src/pages/Reports.jsx:168
 msgid "The PDF and CSV are in {0} (the report language of this customer)."
 msgstr "PDF und CSV sind auf {0} (Berichtssprache dieses Kunden)."
 
 #. placeholder {0}: languageName(i18n, i18n.locale)
-#: src/pages/Reports.jsx:163
+#: src/pages/Reports.jsx:169
 msgid "The PDF and CSV are in the language of the app ({0})."
 msgstr "PDF und CSV sind in der Sprache der App ({0})."
 
@@ -1453,7 +1457,7 @@ msgstr "Unter dieser Adresse gibt es keine Seite."
 msgid "These settings are used by invoices, which can be created in a later version. Nothing else changes."
 msgstr "Diese Einstellungen verwenden Rechnungen, die in einer späteren Version erstellt werden können. Sonst ändert sich nichts."
 
-#: src/pages/Reports.jsx:271
+#: src/pages/Reports.jsx:263
 #: src/pages/TimeTracking.jsx:418
 msgid "This customer does not exist (any more)."
 msgstr "Dieser Kunde existiert nicht (mehr)."
@@ -1551,7 +1555,7 @@ msgstr "Zu viele fehlgeschlagene Versuche. Versuche es in ein paar Minuten erneu
 
 #: src/components/dashboard/BillingTable.jsx:90
 #: src/components/invoices/InvoiceList.jsx:41
-#: src/pages/Reports.jsx:350
+#: src/pages/Reports.jsx:352
 msgid "Total"
 msgstr "Gesamt"
 
@@ -1559,7 +1563,7 @@ msgstr "Gesamt"
 msgid "Total amount"
 msgstr "Gesamtbetrag"
 
-#: src/pages/Reports.jsx:293
+#: src/pages/Reports.jsx:295
 msgid "Total hours"
 msgstr "Gesamtstunden"
 
@@ -1576,7 +1580,7 @@ msgstr "Erfasst"
 #: src/components/AuthGate.jsx:66
 #: src/components/invoices/InvoiceList.jsx:25
 #: src/pages/Dashboard.jsx:75
-#: src/pages/Reports.jsx:262
+#: src/pages/Reports.jsx:254
 #: src/pages/Settings.jsx:142
 msgid "Try again"
 msgstr "Erneut versuchen"

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
-import { renderWithRouter, screen, waitFor, within } from '../support/render'
+import { act, renderWithRouter, screen, waitFor, within } from '../support/render'
 import { Route, Routes, useLocation } from 'react-router'
 import userEvent from '@testing-library/user-event'
 import { axe } from '../support/axe'
@@ -255,32 +255,51 @@ describe('Reports', () => {
     })
   })
 
-  test('shows the status of the report and saves a new one', async () => {
+  test('shows the status of the report as radio buttons in the report and saves a new one', async () => {
     api.getMonthlyReport.mockResolvedValue({ ...report, status: 'ready' })
     api.setReportStatus.mockResolvedValue({ customer_id: 1, month: 9, year: 2026, status: 'sent' })
     renderReports('/reports/1')
-    const status = await screen.findByLabelText('Status')
-    expect(status).toHaveValue('ready')
-    expect(status).toHaveClass('appearance-none', 'pr-11')
-    expect(screen.getByLabelText(/Kunde|Customer/)).toHaveClass('appearance-none', 'pr-11')
-    expect([...status.options].map((o) => o.textContent)).toEqual(['Entwurf', 'Bereit zum Versand', 'Verschickt'])
+    const group = await screen.findByRole('group', { name: 'Status dieses Berichts' })
+    expect(within(group).getAllByRole('radio').map((r) => r.parentElement.textContent)).toEqual(['Entwurf', 'Bereit zum Versand', 'Verschickt'])
+    expect(within(group).getByRole('radio', { name: 'Bereit zum Versand' })).toBeChecked()
+    // It is part of the report, not of the filters
+    expect(screen.getByRole('region', { name: /Abrechnung|Report|Bericht/ })).toContainElement(group)
 
-    await userEvent.selectOptions(status, 'Verschickt')
+    await userEvent.click(within(group).getByRole('radio', { name: 'Verschickt' }))
 
     expect(api.setReportStatus).toHaveBeenCalledWith(1, 9, 2026, 'sent')
-    expect(status).toHaveValue('sent')
+    expect(within(group).getByRole('radio', { name: 'Verschickt' })).toBeChecked()
+    expect(await screen.findByText('Status gespeichert: Verschickt.')).toBeInTheDocument()
+    expect(within(group).getByRole('radio', { name: 'Verschickt' })).toHaveFocus()
   })
 
   test('keeps the status and shows an error when saving it fails', async () => {
     api.getMonthlyReport.mockResolvedValue({ ...report, status: 'draft' })
     api.setReportStatus.mockRejectedValue(new ApiError(500, 'boom'))
     renderReports('/reports/1')
-    const status = await screen.findByLabelText('Status')
+    const group = await screen.findByRole('group', { name: 'Status dieses Berichts' })
 
-    await userEvent.selectOptions(status, 'Verschickt')
+    await userEvent.click(within(group).getByRole('radio', { name: 'Verschickt' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Status der Abrechnung konnte nicht gespeichert werden.')
-    expect(status).toHaveValue('draft')
+    expect(within(group).getByRole('radio', { name: 'Entwurf' })).toBeChecked()
+    expect(screen.queryByText(/Status gespeichert/)).not.toBeInTheDocument()
+  })
+
+  test('does not change the status when the PDF or CSV is downloaded', async () => {
+    api.getMonthlyReport.mockResolvedValue({ ...report, status: 'draft' })
+    api.downloadPDF.mockResolvedValue()
+    api.downloadCSV.mockResolvedValue()
+    renderReports('/reports/1')
+    await screen.findByRole('group', { name: 'Status dieses Berichts' })
+
+    await userEvent.click(screen.getByRole('button', { name: /PDF/ }))
+    await waitFor(() => expect(api.downloadPDF).toHaveBeenCalled())
+    await userEvent.click(screen.getByRole('button', { name: /CSV/ }))
+    await waitFor(() => expect(api.downloadCSV).toHaveBeenCalled())
+
+    expect(api.setReportStatus).not.toHaveBeenCalled()
+    expect(screen.getByRole('radio', { name: 'Entwurf' })).toBeChecked()
   })
 
   test('shows no status for a month without entries', async () => {
@@ -288,7 +307,7 @@ describe('Reports', () => {
     renderReports('/reports/1')
 
     expect(await screen.findByText('Keine Einträge für diesen Zeitraum')).toBeInTheDocument()
-    expect(screen.queryByLabelText('Status')).not.toBeInTheDocument()
+    expect(screen.queryByRole('group', { name: 'Status dieses Berichts' })).not.toBeInTheDocument()
   })
 
   test('steps through the months, across the turn of the year', async () => {
@@ -565,12 +584,12 @@ describe('Reports', () => {
     test('leaves the report status as it is', async () => {
       api.getMonthlyReport.mockImplementation((...args) => answer(...args).then((data) => ({ ...data, status: 'ready' })))
       renderReports('/reports/1')
-      await screen.findByLabelText('Status')
+      await screen.findByRole('group', { name: 'Status dieses Berichts' })
 
       await userEvent.click(screen.getByLabelText(optionLabel))
 
       await screen.findByText('Betrag (netto)')
-      expect(screen.getByLabelText('Status')).toHaveValue('ready')
+      expect(screen.getByRole('radio', { name: 'Bereit zum Versand' })).toBeChecked()
       expect(api.setReportStatus).not.toHaveBeenCalled()
     })
 
@@ -1530,7 +1549,7 @@ describe('Reports, the amounts option in edge cases', () => {
     renderReports('/reports/1')
     await screen.findByText('Betrag (netto)')
 
-    await userEvent.selectOptions(screen.getByLabelText('Status'), 'sent')
+    await userEvent.click(screen.getByRole('radio', { name: 'Verschickt' }))
 
     expect(api.setReportStatus).toHaveBeenCalledWith(1, 9, 2026, 'sent')
     expect(screen.getByLabelText(optionLabel)).toBeChecked()
@@ -1685,6 +1704,181 @@ describe('Reports: the language of the downloads', () => {
     api.getMonthlyReport.mockResolvedValue(report)
     const { container } = renderReports('/reports/1', withLanguage('en'))
     await note('PDF und CSV sind auf Englisch (Berichtssprache dieses Kunden).')
+
+    expect(await axe(container)).toHaveNoViolations()
+  })
+})
+
+describe('Reports: the status choice in the report', () => {
+  const groupName = 'Status dieses Berichts'
+  const saved = (status) => ({ customer_id: 1, month: 9, year: 2026, status })
+  const radio = (name) => screen.getByRole('radio', { name })
+
+  afterEach(() => activateLocale('de'))
+
+  test('starts on draft when the report has no status yet', async () => {
+    api.getMonthlyReport.mockResolvedValue(report)
+    renderReports('/reports/1')
+    await screen.findByRole('group', { name: groupName })
+
+    expect(radio('Entwurf')).toBeChecked()
+    expect(screen.queryByText(/Status gespeichert/)).not.toBeInTheDocument()
+  })
+
+  test('announces the saved status politely, in a live region that exists before the first save', async () => {
+    api.getMonthlyReport.mockResolvedValue({ ...report, status: 'draft' })
+    api.setReportStatus.mockResolvedValue(saved('ready'))
+    renderReports('/reports/1')
+    const group = await screen.findByRole('group', { name: groupName })
+    const live = group.parentElement.querySelector('[aria-live="polite"]')
+    expect(live).toBeEmptyDOMElement()
+
+    await userEvent.click(radio('Bereit zum Versand'))
+
+    expect(await screen.findByText('Status gespeichert: Bereit zum Versand.')).toBe(live)
+  })
+
+  test('saves with the keyboard, using the arrow keys', async () => {
+    api.getMonthlyReport.mockResolvedValue({ ...report, status: 'draft' })
+    api.setReportStatus.mockResolvedValue(saved('ready'))
+    renderReports('/reports/1')
+    await screen.findByRole('group', { name: groupName })
+
+    radio('Entwurf').focus()
+    await userEvent.keyboard('{ArrowRight}')
+
+    expect(api.setReportStatus).toHaveBeenCalledWith(1, 9, 2026, 'ready')
+    expect(await screen.findByText('Status gespeichert: Bereit zum Versand.')).toBeInTheDocument()
+    expect(radio('Bereit zum Versand')).toHaveFocus()
+  })
+
+  test('clears the saved message when another month is shown', async () => {
+    api.getMonthlyReport.mockResolvedValue({ ...report, status: 'draft' })
+    api.setReportStatus.mockResolvedValue(saved('sent'))
+    renderReports('/reports/1')
+    await screen.findByRole('group', { name: groupName })
+    await userEvent.click(radio('Verschickt'))
+    await screen.findByText('Status gespeichert: Verschickt.')
+
+    await userEvent.click(within(screen.getByRole('group', { name: 'Monat' })).getByRole('button', { name: 'Vorheriger Monat' }))
+
+    await screen.findByRole('group', { name: groupName })
+    expect(screen.queryByText(/Status gespeichert/)).not.toBeInTheDocument()
+  })
+
+  test('clears the saved message when another customer is shown', async () => {
+    api.getMonthlyReport.mockResolvedValue({ ...report, status: 'draft' })
+    api.setReportStatus.mockResolvedValue(saved('sent'))
+    renderReports('/reports/1')
+    await screen.findByRole('group', { name: groupName })
+    await userEvent.click(radio('Verschickt'))
+    await screen.findByText('Status gespeichert: Verschickt.')
+
+    await selectCustomer('Neu AG')
+
+    await screen.findByRole('group', { name: groupName })
+    expect(screen.queryByText(/Status gespeichert/)).not.toBeInTheDocument()
+  })
+
+  test('keeps the status when the amounts option is toggled after saving', async () => {
+    // The first answer says draft; once the status is saved, the server answers with it
+    api.getMonthlyReport
+      .mockImplementationOnce((...args) => answer(...args).then((data) => ({ ...data, status: 'draft' })))
+      .mockImplementation((...args) => answer(...args).then((data) => ({ ...data, status: 'sent' })))
+    api.setReportStatus.mockResolvedValue(saved('sent'))
+    renderReports('/reports/1')
+    await screen.findByRole('group', { name: groupName })
+    await userEvent.click(radio('Verschickt'))
+    await screen.findByText('Status gespeichert: Verschickt.')
+
+    await userEvent.click(screen.getByRole('checkbox', { name: /Beträge/ }))
+
+    await screen.findByText('Betrag (netto)')
+    expect(radio('Verschickt')).toBeChecked()
+  })
+
+  test('keeps the earlier status and shows the error when a later save fails because the server is unreachable', async () => {
+    api.getMonthlyReport.mockResolvedValue({ ...report, status: 'draft' })
+    api.setReportStatus.mockResolvedValueOnce(saved('ready')).mockRejectedValueOnce(new ApiError(0, 'offline'))
+    renderReports('/reports/1')
+    await screen.findByRole('group', { name: groupName })
+    await userEvent.click(radio('Bereit zum Versand'))
+    await screen.findByText('Status gespeichert: Bereit zum Versand.')
+
+    await userEvent.click(radio('Verschickt'))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Status der Abrechnung konnte nicht gespeichert werden.')
+    expect(radio('Bereit zum Versand')).toBeChecked()
+    // The message of the earlier save is gone, so it does not stand beside the error
+    expect(screen.queryByText(/Status gespeichert/)).not.toBeInTheDocument()
+  })
+
+  test('ignores a slow answer for an older change that arrives after a newer one', async () => {
+    api.getMonthlyReport.mockResolvedValue({ ...report, status: 'draft' })
+    let answerFirst
+    api.setReportStatus
+      .mockReturnValueOnce(new Promise((resolve) => { answerFirst = resolve }))
+      .mockResolvedValueOnce(saved('sent'))
+    renderReports('/reports/1')
+    await screen.findByRole('group', { name: groupName })
+
+    await userEvent.click(radio('Bereit zum Versand'))
+    await userEvent.click(radio('Verschickt'))
+    await screen.findByText('Status gespeichert: Verschickt.')
+    await act(async () => answerFirst(saved('ready')))
+
+    expect(radio('Verschickt')).toBeChecked()
+    expect(screen.getByText('Status gespeichert: Verschickt.')).toBeInTheDocument()
+  })
+
+  test('shows the last saved status after two quick changes', async () => {
+    api.getMonthlyReport.mockResolvedValue({ ...report, status: 'draft' })
+    api.setReportStatus.mockImplementation((c, m, y, status) => Promise.resolve(saved(status)))
+    renderReports('/reports/1')
+    await screen.findByRole('group', { name: groupName })
+
+    await userEvent.click(radio('Bereit zum Versand'))
+    await userEvent.click(radio('Verschickt'))
+
+    expect(api.setReportStatus).toHaveBeenCalledTimes(2)
+    expect(await screen.findByText('Status gespeichert: Verschickt.')).toBeInTheDocument()
+    expect(radio('Verschickt')).toBeChecked()
+  })
+
+  test('follows a language switch in the radio labels and in the saved message', async () => {
+    api.getMonthlyReport.mockResolvedValue({ ...report, status: 'draft' })
+    api.setReportStatus.mockResolvedValue(saved('ready'))
+    renderReports('/reports/1')
+    await screen.findByRole('group', { name: groupName })
+    await userEvent.click(radio('Bereit zum Versand'))
+    await screen.findByText('Status gespeichert: Bereit zum Versand.')
+
+    act(() => switchLocale('en'))
+
+    expect(await screen.findByText('Status saved: Ready to send.')).toBeInTheDocument()
+    expect(screen.getByRole('group', { name: 'Status of this report' })).toBeInTheDocument()
+    expect(radio('Ready to send')).toBeChecked()
+  })
+
+  test('uses the English wording for a first save', async () => {
+    activateLocale('en')
+    api.getMonthlyReport.mockResolvedValue({ ...report, status: 'draft' })
+    api.setReportStatus.mockResolvedValue(saved('sent'))
+    renderReports('/reports/1')
+    await screen.findByRole('group', { name: 'Status of this report' })
+
+    await userEvent.click(radio('Sent'))
+
+    expect(await screen.findByText('Status saved: Sent.')).toBeInTheDocument()
+  })
+
+  test('has no detectable accessibility violations with the status choice and the saved message', async () => {
+    api.getMonthlyReport.mockResolvedValue({ ...report, status: 'draft' })
+    api.setReportStatus.mockResolvedValue(saved('sent'))
+    const { container } = renderReports('/reports/1')
+    await screen.findByRole('group', { name: groupName })
+    await userEvent.click(radio('Verschickt'))
+    await screen.findByText('Status gespeichert: Verschickt.')
 
     expect(await axe(container)).toHaveNoViolations()
   })

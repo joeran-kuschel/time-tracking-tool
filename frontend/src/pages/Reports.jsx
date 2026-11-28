@@ -8,6 +8,7 @@ import { useAction } from '../hooks/useAction'
 import { useRetry } from '../hooks/useRetry'
 import ErrorMessage from '../components/ErrorMessage'
 import MissingRecord from '../components/MissingRecord'
+import StatusChoice, { reportStatuses } from '../components/StatusChoice'
 import { entryMinutes, formatAmount, formatRate } from '../format'
 import Duration from '../components/Duration'
 import EntryText from '../components/EntryText'
@@ -21,12 +22,6 @@ import { ui } from '../ui'
 const cell = 'px-3 py-3 border-b border-line-soft'
 const headCell = 'px-3 py-2.5 border-b border-ink text-sm font-medium text-muted'
 const footCell = 'px-3 py-3.5 border-t border-ink font-semibold'
-
-const statuses = [
-  { value: 'draft', label: msg`Draft` },
-  { value: 'ready', label: msg`Ready to send` },
-  { value: 'sent', label: msg`Sent` },
-]
 
 // The entry as the description cell shows it. The detailed list shows no task, like the PDF and CSV; the summed one shows the
 // task, with the details of the blocks of a group (a running entry has one detail at most)
@@ -81,10 +76,13 @@ function Reports({ customers, settings }) {
   const [runStatus, statusError] = useAction()
   const [runDownload, downloadError] = useAction()
   const [downloading, setDownloading] = useState(false)
+  // The label of the status that was saved last, for the polite message (cleared when another report is shown)
+  const [savedStatus, setSavedStatus] = useState(null)
   const downloadRunning = useRef(false)
+  // The latest status change; an older answer that arrives after it is ignored
+  const latestStatusChange = useRef(0)
   const { t, i18n } = useLingui()
   const customerFieldId = useId()
-  const statusFieldId = useId()
   const amountsFieldId = useId()
   const groupFieldId = useId()
   const languageNoteId = useId()
@@ -97,6 +95,7 @@ function Reports({ customers, settings }) {
   const { month, year } = period ?? {}
   useEffect(() => {
     setReport(null)
+    setSavedStatus(null)
     if (!customerId || !period || !settingsReady) return
     // Only the answer for the current choice is shown
     let current = true
@@ -135,17 +134,24 @@ function Reports({ customers, settings }) {
     download(() => api.downloadCSV(customerId, period.month, period.year, i18n.locale, showAmounts, groupByTask), msg`CSV could not be downloaded.`)
 
   const changeStatus = async (status) => {
+    const change = ++latestStatusChange.current
+    setSavedStatus(null)
     const saved = await runStatus(
       () => api.setReportStatus(customerId, period.month, period.year, status),
       msg`Report status could not be saved.`
     )
-    if (saved) setReport((current) => ({ ...current, status: saved.status }))
+    if (saved && change === latestStatusChange.current) {
+      setReport((current) => ({ ...current, status: saved.status }))
+      setSavedStatus(reportStatuses.find((s) => s.value === saved.status)?.label ?? null)
+    }
   }
 
   // An address like /reports/3/foo
   if (!period) return <NotFound />
 
   const customer = customers.find((c) => c.id === customerId)
+  // Lingui takes a plain name for a placeholder
+  const savedLabel = savedStatus ? i18n._(savedStatus) : null
   const reportCustomer = customer?.name
   const reportPeriod = i18n.date(new Date(period.year, period.month - 1, 1), { month: 'long', year: 'numeric' })
   const hasEntries = report?.entries.length > 0
@@ -194,20 +200,6 @@ function Reports({ customers, settings }) {
             </button>
           </div>
         </div>
-
-        {hasEntries && (
-          <div>
-            <label htmlFor={statusFieldId} className={ui.label}><Trans>Status</Trans></label>
-            <select
-              id={statusFieldId}
-              value={report.status ?? 'draft'}
-              onChange={(e) => changeStatus(e.target.value)}
-              className={`${ui.select} w-48`}
-            >
-              {statuses.map((s) => <option key={s.value} value={s.value}>{i18n._(s.label)}</option>)}
-            </select>
-          </div>
-        )}
 
         {customerId && (
           <label className="flex min-h-[2.75rem] items-center gap-2 text-sm font-medium">
@@ -278,12 +270,22 @@ function Reports({ customers, settings }) {
 
       {report && (
         <section aria-labelledby={reportHeadingId} className={`${ui.card} flex flex-col gap-7 sm:px-9 sm:py-8`}>
-          <div>
-            <p className={ui.eyebrow}><Trans>Monthly report</Trans></p>
-            <h2 id={reportHeadingId} className="font-serif text-3xl font-semibold leading-tight sm:text-4xl">
-              <Trans>Report {reportCustomer} – {reportPeriod}</Trans>
-            </h2>
-            {roundingSentence && <p className="mt-1.5 text-sm text-muted">{i18n._(roundingSentence)}</p>}
+          <div className="flex flex-wrap items-start justify-between gap-x-8 gap-y-4">
+            <div>
+              <p className={ui.eyebrow}><Trans>Monthly report</Trans></p>
+              <h2 id={reportHeadingId} className="font-serif text-3xl font-semibold leading-tight sm:text-4xl">
+                <Trans>Report {reportCustomer} – {reportPeriod}</Trans>
+              </h2>
+              {roundingSentence && <p className="mt-1.5 text-sm text-muted">{i18n._(roundingSentence)}</p>}
+            </div>
+            {hasEntries && (
+              <div>
+                <StatusChoice value={report.status ?? 'draft'} onChange={changeStatus} />
+                <p aria-live="polite" className="mt-1 min-h-[1.25rem] text-sm text-muted">
+                  {savedLabel && <Trans>Status saved: {savedLabel}.</Trans>}
+                </p>
+              </div>
+            )}
           </div>
 
           {hasEntries ? (
