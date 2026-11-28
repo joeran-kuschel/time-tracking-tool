@@ -1047,6 +1047,21 @@ describe('Settings', () => {
         expect(api.updateSettings).toHaveBeenCalledWith({ billableUnitMinutes: 0 })
       })
 
+      test('points out in its hint that a customer can have its own unit', async () => {
+        render(<Harness list={settingsGroups} />)
+        await screen.findByRole('group', { name: 'Zeit und Abrechnung' })
+
+        expect(unit()).toHaveAccessibleDescription(/Ein Kunde kann eine eigene Einheit haben\.$/)
+      })
+
+      test('says so in English too', async () => {
+        activateLocale('en')
+        render(<Harness list={settingsGroups} />)
+        await screen.findByRole('group', { name: 'Time and billing' })
+
+        expect(screen.getByRole('combobox', { name: 'Smallest billable unit' })).toHaveAccessibleDescription(/A customer can have its own unit\.$/)
+      })
+
       test('works without a rounding step: the unit is not disabled by it', async () => {
         render(<Harness list={settingsGroups} />)
         await screen.findByRole('group', { name: 'Zeit und Abrechnung' })

@@ -91,7 +91,7 @@ export const settingsGroups = [
         name: 'billableUnitMinutes',
         type: 'select',
         label: msg`Smallest billable unit`,
-        hint: msg`The hours of each project in a month are added up and rounded up to this unit, after the rounding of single entries. The stored times never change.`,
+        hint: msg`The hours of each project in a month are added up and rounded up to this unit, after the rounding of single entries. The stored times never change. A customer can have its own unit.`,
         choices: [
           { value: 0, label: msg`No minimum` },
           { value: 30, label: msg`Half hour (0.5 hours)` },

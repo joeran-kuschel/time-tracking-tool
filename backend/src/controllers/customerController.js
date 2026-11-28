@@ -34,6 +34,18 @@ function parseRounding(body) {
   return { invalid: true };
 }
 
+const INVALID_BILLABLE_UNIT = { error: 'billableUnitMinutes must be null (use the global setting), 0, 30 or 60' };
+
+// The customer's own billable unit from the body: { billableUnit: undefined } when the body does not mention it (the stored
+// unit is kept), null for "use the global setting", 0 (no unit for this customer), 30 or 60, or { invalid: true }. The
+// units are those of the settings (config/settingsOptions.js).
+function parseBillableUnit(body) {
+  if (!('billableUnitMinutes' in body)) return { billableUnit: undefined };
+  const { billableUnitMinutes } = body;
+  if (billableUnitMinutes === null || OPTIONS.billableUnitMinutes.isValid(billableUnitMinutes)) return { billableUnit: billableUnitMinutes };
+  return { invalid: true };
+}
+
 const INVALID_ADDRESS = { error: 'address must be null or a text of up to 300 characters with at most 6 lines' };
 const INVALID_TAX_ID = { error: 'taxId must be null or a text of up to 30 characters in one line' };
 
@@ -53,7 +65,7 @@ function parseInvoiceDetails(body) {
   return { invoiceDetails: details };
 }
 
-// The optional fields of a customer in the body: { rounding, reportLanguage, invoiceDetails } (each undefined when not
+// The optional fields of a customer in the body: { rounding, reportLanguage, invoiceDetails, billableUnit } (each undefined when not
 // mentioned), or { error } with the answer for a 400
 function parseOptions(body) {
   const { rounding, invalid } = parseRounding(body);
@@ -62,7 +74,9 @@ function parseOptions(body) {
   if (invalidLanguage) return { error: INVALID_REPORT_LANGUAGE };
   const { invoiceDetails, error: invalidDetails } = parseInvoiceDetails(body);
   if (invalidDetails) return { error: invalidDetails };
-  return { rounding, reportLanguage, invoiceDetails };
+  const { billableUnit, invalid: invalidUnit } = parseBillableUnit(body);
+  if (invalidUnit) return { error: INVALID_BILLABLE_UNIT };
+  return { rounding, reportLanguage, invoiceDetails, billableUnit };
 }
 
 exports.getAll = async (req, res) => {
@@ -95,12 +109,12 @@ exports.create = async (req, res) => {
     if (!name) {
       return res.status(400).json({ error: 'Name is required' });
     }
-    const { rounding, reportLanguage, invoiceDetails, error } = parseOptions(req.body);
+    const { rounding, reportLanguage, invoiceDetails, billableUnit, error } = parseOptions(req.body);
     if (error) {
       return res.status(400).json(error);
     }
 
-    const customer = await Customer.create(name, email || null, rounding, reportLanguage, invoiceDetails);
+    const customer = await Customer.create(name, email || null, rounding, reportLanguage, invoiceDetails, billableUnit);
     res.status(201).json(customer);
   } catch (err) {
     console.error(err);
@@ -115,12 +129,12 @@ exports.update = async (req, res) => {
     if (!name) {
       return res.status(400).json({ error: 'Name is required' });
     }
-    const { rounding, reportLanguage, invoiceDetails, error } = parseOptions(req.body);
+    const { rounding, reportLanguage, invoiceDetails, billableUnit, error } = parseOptions(req.body);
     if (error) {
       return res.status(400).json(error);
     }
 
-    const customer = await Customer.update(req.params.id, name, email || null, rounding, reportLanguage, invoiceDetails);
+    const customer = await Customer.update(req.params.id, name, email || null, rounding, reportLanguage, invoiceDetails, billableUnit);
     if (!customer) {
       return res.status(404).json({ error: 'Customer not found' });
     }

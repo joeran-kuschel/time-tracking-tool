@@ -5,9 +5,10 @@ const { taskKey } = require('../utils/tasks');
 const PROJECT_AND_CUSTOMER_JOINS = `FROM time_entries te
        JOIN projects p ON te.project_id = p.id
        JOIN customers c ON p.customer_id = c.id`;
-// customer_rounding_*: the customer's own rounding rule (both null: use the global setting), see utils/rounding.js
-const CUSTOMER_ROUNDING = 'c.rounding_minutes AS customer_rounding_minutes, c.rounding_direction AS customer_rounding_direction';
-const WITH_PROJECT_AND_CUSTOMER = `SELECT te.*, p.name as project_name, p.hourly_rate, c.name as customer_name, c.id as customer_id, ${CUSTOMER_ROUNDING}
+// The customer's own billing options of an entry: customer_rounding_* is the rounding rule (both null: use the global setting,
+// see utils/rounding.js) and customer_billable_unit_minutes the smallest billable unit (null: the global one, see utils/billableUnit.js)
+const CUSTOMER_BILLING_OPTIONS = 'c.rounding_minutes AS customer_rounding_minutes, c.rounding_direction AS customer_rounding_direction, c.billable_unit_minutes AS customer_billable_unit_minutes';
+const WITH_PROJECT_AND_CUSTOMER = `SELECT te.*, p.name as project_name, p.hourly_rate, c.name as customer_name, c.id as customer_id, ${CUSTOMER_BILLING_OPTIONS}
        ${PROJECT_AND_CUSTOMER_JOINS}`;
 
 // Whitelist of the sort orders of the search; the id breaks ties so that pages never overlap
@@ -90,7 +91,7 @@ class TimeEntry {
   // (a number) or null for all customers. Lean on purpose: the list groups them by month itself (utils/reportOverview.js).
   static async forOverview(customerId) {
     const result = await pool.query(
-      `SELECT te.start_time, te.end_time, te.project_id, c.id AS customer_id, c.name AS customer_name, ${CUSTOMER_ROUNDING}
+      `SELECT te.start_time, te.end_time, te.project_id, c.id AS customer_id, c.name AS customer_name, ${CUSTOMER_BILLING_OPTIONS}
        ${PROJECT_AND_CUSTOMER_JOINS}
        WHERE $1::integer IS NULL OR c.id = $1::integer`,
       [customerId]
@@ -134,7 +135,7 @@ class TimeEntry {
   // grouped by project name, newest first
   static async getByCustomerId(customerId) {
     const result = await pool.query(
-      `SELECT te.*, p.name as project_name, p.hourly_rate, ${CUSTOMER_ROUNDING}
+      `SELECT te.*, p.name as project_name, p.hourly_rate, ${CUSTOMER_BILLING_OPTIONS}
        FROM time_entries te
        JOIN projects p ON te.project_id = p.id
        JOIN customers c ON p.customer_id = c.id

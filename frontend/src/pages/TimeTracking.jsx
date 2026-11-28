@@ -10,6 +10,7 @@ import MissingRecord from '../components/MissingRecord'
 import Timer from '../components/Timer'
 import MonthSummary from '../components/MonthSummary'
 import { roundingOfEntries } from '../rounding'
+import { GLOBAL_UNIT, billableUnitFieldOf, billableUnitOptions, billableUnitValueOf, ownBillableUnitLabel } from '../customerBillableUnit'
 import { GLOBAL_ROUNDING, ownRoundingLabel, roundingFieldsOf, roundingOptions, roundingValueOf } from '../customerRounding'
 import { APP_LANGUAGE, reportLanguageFieldOf, reportLanguageOptions, reportLanguageValueOf } from '../reportLanguage'
 import EntriesList from '../components/EntriesList'
@@ -84,6 +85,8 @@ function TimeTracking({ customers, onCustomersChange, timer, settings }) {
   const selectedCustomerId = selectedCustomer?.id ?? null
   // The customer's own rounding rule as text, or null when it uses the global setting
   const customerRounding = selectedCustomer ? ownRoundingLabel(i18n, selectedCustomer) : null
+  // The customer's own smallest billable unit as text, or null when it uses the global setting
+  const customerUnit = selectedCustomer ? ownBillableUnitLabel(i18n, selectedCustomer) : null
   const customerTaxId = selectedCustomer?.tax_id
   const selectedProject = projects.find((p) => p.id === requestedProjectId) ?? null
   const selectedProjectId = selectedProject?.id ?? null
@@ -193,6 +196,7 @@ function TimeTracking({ customers, onCustomersChange, timer, settings }) {
     { name: 'name', label: t`Name`, required: true },
     { name: 'email', label: t`Email (optional)`, type: 'email' },
     { name: 'rounding', label: t`Rounding`, type: 'select', options: roundingOptions(i18n) },
+    { name: 'billableUnit', label: t`Smallest billable unit`, type: 'select', options: billableUnitOptions(i18n) },
     { name: 'reportLanguage', label: t`Report language`, type: 'select', options: reportLanguageOptions(i18n) },
     { name: 'address', label: t`Address for invoices (optional)`, type: 'textarea', rows: 4, maxLength: MAX_ADDRESS },
     { name: 'taxId', label: t`Tax ID (optional)`, maxLength: MAX_TAX_ID },
@@ -205,13 +209,14 @@ function TimeTracking({ customers, onCustomersChange, timer, settings }) {
   const customerForm = {
     legend: t`Edit customer`,
     fields: customerFields,
-    toValues: (c) => ({ name: c.name, email: c.email ?? '', rounding: roundingValueOf(c), reportLanguage: reportLanguageValueOf(c), address: c.address ?? '', taxId: c.tax_id ?? '' }),
+    toValues: (c) => ({ name: c.name, email: c.email ?? '', rounding: roundingValueOf(c), billableUnit: billableUnitValueOf(c), reportLanguage: reportLanguageValueOf(c), address: c.address ?? '', taxId: c.tax_id ?? '' }),
     validate: validateCustomer,
   }
 
   // The optional fields of a customer form as the API takes them; an empty address or tax ID is null (removes it)
-  const optionsOf = ({ rounding, reportLanguage, address, taxId }) => ({
+  const optionsOf = ({ rounding, billableUnit, reportLanguage, address, taxId }) => ({
     ...roundingFieldsOf(rounding),
+    billableUnitMinutes: billableUnitFieldOf(billableUnit),
     reportLanguage: reportLanguageFieldOf(reportLanguage),
     address: cleanText(address, { multiline: true }),
     taxId: cleanText(taxId),
@@ -463,6 +468,7 @@ function TimeTracking({ customers, onCustomersChange, timer, settings }) {
                     {selectedCustomer.address && <p className="whitespace-pre-line text-sm text-muted">{selectedCustomer.address}</p>}
                     {customerTaxId && <p className="text-sm text-muted">{t`Tax ID: ${customerTaxId}`}</p>}
                     {customerRounding && <p className="text-sm text-muted">{t`Rounding: ${customerRounding}`}</p>}
+                    {customerUnit && <p className="text-sm text-muted">{t`Billable unit: ${customerUnit}`}</p>}
                     {customerArchived && <p className="text-sm font-medium text-muted"><Trans>This customer is archived. Restore it to track time again.</Trans></p>}
                   </div>
                   <div className="flex gap-1">{actions}</div>
@@ -553,7 +559,7 @@ function TimeTracking({ customers, onCustomersChange, timer, settings }) {
       </div>
 
       <Modal title={t`New customer`} open={dialog === 'customer'} onClose={closeDialog}>
-        <RecordForm fields={customerFields} initialValues={{ name: '', email: '', rounding: GLOBAL_ROUNDING, reportLanguage: APP_LANGUAGE, address: '', taxId: '' }} validate={validateCustomer} submitLabel={t`Save`}
+        <RecordForm fields={customerFields} initialValues={{ name: '', email: '', rounding: GLOBAL_ROUNDING, billableUnit: GLOBAL_UNIT, reportLanguage: APP_LANGUAGE, address: '', taxId: '' }} validate={validateCustomer} submitLabel={t`Save`}
           onSubmit={addCustomer} onCancel={closeDialog} error={addError} />
       </Modal>
       <Modal title={t`New project`} open={dialog === 'project'} onClose={closeDialog}>

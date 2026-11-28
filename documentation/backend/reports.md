@@ -56,7 +56,7 @@ is billed, never the stored entries.
   `adjustmentMinutes` and `adjustmentCents` (the difference to its entries). The total is the sum of the project lines; entry
   amounts stay as they were, so the project line no longer equals the sum of its entries, and the adjustment closes the gap.
   Without a unit nothing changes.
-- **Which unit:** `unitOfCustomer` (the customer's own column, when it has one, else the setting); today only the setting.
+- **Which unit:** `unitOfCustomer` (the customer's own `billable_unit_minutes`, see [Customers API](customers.md#billable-unit), else the setting; 0 is no unit for that customer).
 - **JSON report** (`GET /api/reports/customer/:id`): with a unit it has `billableUnit` (minutes) and always `projects`
   (also without `amounts`): `projectId`, `name`, `hours` (rounded up) and `adjustmentHours`; with `amounts` also `hourlyRate`,
   `amount` and `adjustmentAmount`. `totalHours` is then the sum of the billed project hours. Without a unit the fields are
