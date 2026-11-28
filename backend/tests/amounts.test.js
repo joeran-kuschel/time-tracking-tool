@@ -303,3 +303,102 @@ describe('reportAmounts edge cases', () => {
     expect(totalOf([seconds(-10, '80.00')])).toBe(0);
   });
 });
+
+describe('reportAmounts with a billable unit', () => {
+  const at = (day, minutes, rate, overrides) => entry(minutes, rate, { start_time: `2026-03-${day}T08:00:00Z`, end_time: new Date(Date.parse(`2026-03-${day}T08:00:00Z`) + minutes * 60000).toISOString(), ...overrides });
+
+  test('is exactly the result without a unit when the unit is 0 or missing', () => {
+    const entries = [entry(65, '80.00'), entry(20, '33.33', { project_id: 2, project_name: 'App' })];
+
+    expect(reportAmounts(entries, 0)).toEqual(reportAmounts(entries));
+    expect(reportAmounts(entries).projects.every((p) => p.adjustmentMinutes === 0 && p.adjustmentCents === 0)).toBe(true);
+  });
+
+  test('adds up the entries of a project and rounds the sum up, not each entry', () => {
+    // 20 + 20 + 20 = 60 minutes: exactly one hour, nothing to add (rounding each entry would give 3 hours)
+    const { projects } = reportAmounts([at('02', 20, '60.00'), at('03', 20, '60.00'), at('04', 20, '60.00')], 60);
+
+    expect(projects[0]).toMatchObject({ minutes: 60, cents: 6000, adjustmentMinutes: 0, adjustmentCents: 0 });
+  });
+
+  test.each([
+    [30, 30, 30, 0],
+    [60, 60, 60, 0],
+    [31, 30, 60, 29],
+    [61, 60, 120, 59],
+    [1, 30, 30, 29],
+    [1, 60, 60, 59],
+  ])('%i minutes with a unit of %i are billed as %i minutes (adjustment %i)', (minutes, unit, billed, adjustment) => {
+    const { projects } = reportAmounts([at('02', minutes, '60.00')], unit);
+
+    expect(projects[0]).toMatchObject({ minutes: billed, adjustmentMinutes: adjustment });
+  });
+
+  test('the amount of a project is its billed minutes x its rate in cents, and the adjustment is the difference', () => {
+    // 35 minutes at 80.00: entries 46.67; billed 60 minutes: 80.00
+    const { entryCents, projects, totalCents } = reportAmounts([at('02', 35, '80.00')], 60);
+
+    expect(entryCents).toEqual([4667]);
+    expect(projects[0]).toMatchObject({ minutes: 60, rateCents: 8000, cents: 8000, adjustmentMinutes: 25, adjustmentCents: 3333 });
+    expect(entryCents[0] + projects[0].adjustmentCents).toBe(projects[0].cents);
+    expect(totalCents).toBe(8000);
+  });
+
+  test('rounds the cents of an odd rate once, on the billed minutes', () => {
+    // 30 minutes at 33.33 are 16.665 -> 16.67 (rounded); 20 minutes become 30 billed: 16.665 -> 16.67 as well
+    const { projects } = reportAmounts([at('02', 20, '33.33')], 30);
+
+    expect(projects[0]).toMatchObject({ minutes: 30, cents: 1667, adjustmentCents: 1667 - 1111 });
+  });
+
+  test('bills several projects each in its own unit steps and rate; the total is the sum of the projects', () => {
+    const entries = [
+      at('02', 40, '90.00', { project_id: 1, project_name: 'Website' }),
+      at('03', 10, '50.00', { project_id: 2, project_name: 'App' }),
+      at('04', 30, '90.00', { project_id: 1, project_name: 'Website' }),
+      at('05', 61, '0.00', { project_id: 3, project_name: 'Free' }),
+    ];
+
+    const { projects, totalCents } = reportAmounts(entries, 60);
+
+    // Website 70 -> 120 minutes x 90.00 = 180.00; App 10 -> 60 x 50.00 = 50.00; Free 61 -> 120 x 0
+    expect(projects.map((p) => [p.name, p.minutes, p.cents])).toEqual([['Website', 120, 18000], ['App', 60, 5000], ['Free', 120, 0]]);
+    expect(totalCents).toBe(18000 + 5000);
+    expect(totalCents).toBe(projects.reduce((sum, p) => sum + p.cents, 0));
+  });
+
+  test('the unit works on the hours already rounded per entry (billed_hours)', () => {
+    // 10 minutes billed as 0:15 each: 3 x 15 = 45 minutes; with a unit of 30 that is 60
+    const entries = [1, 2, 3].map((day) => at(`0${day}`, 10, '80.00', { billed_hours: '0.25' }));
+
+    const { projects } = reportAmounts(entries, 30);
+
+    expect(projects[0]).toMatchObject({ minutes: 60, cents: 8000, adjustmentMinutes: 15, adjustmentCents: 2000 });
+  });
+
+  test('a project with only a running entry or an entry that ends before it starts stays at 0 minutes, 0 amount', () => {
+    const running = at('02', 0, '80.00', { end_time: null });
+    const backwards = at('03', 0, '80.00', { project_id: 2, project_name: 'App', end_time: '2026-03-03T07:00:00Z' });
+
+    const { projects, totalCents } = reportAmounts([running, backwards], 60);
+
+    expect(projects.map((p) => [p.minutes, p.cents, p.adjustmentMinutes, p.adjustmentCents])).toEqual([[0, 0, 0, 0], [0, 0, 0, 0]]);
+    expect(totalCents).toBe(0);
+  });
+
+  test('a backwards entry counts 0, not its negative time, next to a normal one of the project', () => {
+    const { projects } = reportAmounts([at('02', 20, '60.00'), at('03', 0, '60.00', { end_time: '2026-03-03T07:00:00Z' })], 30);
+
+    expect(projects[0]).toMatchObject({ minutes: 30, adjustmentMinutes: 10 });
+  });
+
+  test('no entries have no projects and a total of 0', () => {
+    expect(reportAmounts([], 60)).toEqual({ entryCents: [], projects: [], totalCents: 0 });
+  });
+
+  test('keeps projects with the same name but different ids apart', () => {
+    const { projects } = reportAmounts([at('02', 20, '60.00', { project_id: 1 }), at('03', 20, '60.00', { project_id: 2 })], 60);
+
+    expect(projects.map((p) => p.minutes)).toEqual([60, 60]);
+  });
+});

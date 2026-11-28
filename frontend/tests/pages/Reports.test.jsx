@@ -1910,3 +1910,181 @@ describe('Reports: the status choice in the report', () => {
     expect(await axe(container)).toHaveNoViolations()
   })
 })
+
+// A report as the backend answers it with a billable unit of one hour (#91): Website 20 + 20 minutes and Wartung 10 minutes
+// are billed as 1:00 h each, so the table gets an adjustment line per project and the total is 2:00 h
+const unitEntries = [
+  { id: 3, project_id: 7, project_name: 'Website', hourly_rate: '95.00', start_time: '2026-09-22T08:00:00Z', end_time: '2026-09-22T08:20:00Z', description: 'Konzept' },
+  { id: 2, project_id: 8, project_name: 'Wartung', hourly_rate: '80.00', start_time: '2026-09-21T08:00:00Z', end_time: '2026-09-21T08:10:00Z', description: 'Update' },
+  { id: 1, project_id: 7, project_name: 'Website', hourly_rate: '95.00', start_time: '2026-09-17T08:00:00Z', end_time: '2026-09-17T08:20:00Z', description: 'Design' },
+]
+const unitReport = {
+  entries: unitEntries,
+  billableUnit: 60,
+  projects: [
+    { projectId: 7, name: 'Website', hours: '1.00', adjustmentHours: '0.33' },
+    { projectId: 8, name: 'Wartung', hours: '1.00', adjustmentHours: '0.83' },
+  ],
+  totalHours: '2.00',
+}
+const unitReportWithAmounts = {
+  ...unitReport,
+  entries: [{ ...unitEntries[0], amount: '31.67' }, { ...unitEntries[1], amount: '13.33' }, { ...unitEntries[2], amount: '31.67' }],
+  currency: 'EUR',
+  totalAmount: '175.00',
+  projects: [
+    { projectId: 7, name: 'Website', hours: '1.00', adjustmentHours: '0.33', hourlyRate: '95.00', amount: '95.00', adjustmentAmount: '31.66' },
+    { projectId: 8, name: 'Wartung', hours: '1.00', adjustmentHours: '0.83', hourlyRate: '80.00', amount: '80.00', adjustmentAmount: '66.67' },
+  ],
+}
+
+describe('Reports with a billable unit', () => {
+  const total = () => screen.getByRole('row', { name: /Gesamt/ })
+
+  test('adds a line per rounded project to the table, and the total is the billed hours', async () => {
+    api.getMonthlyReport.mockResolvedValue(unitReport)
+    renderReports('/reports/1')
+
+    await screen.findByText('Konzept')
+
+    const adjustments = screen.getAllByText('Aufrundung auf 1 Stunde').map((cell) => cell.closest('tr'))
+    expect(adjustments).toHaveLength(2)
+    expect(adjustments[0]).toHaveTextContent('Website')
+    expect(adjustments[0]).toHaveTextContent('+0:20 h')
+    expect(adjustments[1]).toHaveTextContent('Wartung')
+    expect(adjustments[1]).toHaveTextContent('+0:50 h')
+    // The rows 0:20 + 0:10 + 0:20 and the adjustments +0:20 + 0:50 make the 2:00 h
+    expect(total()).toHaveTextContent('Gesamt2:00 h')
+    expect(screen.getByText('Gesamtstunden').nextElementSibling).toHaveTextContent('2:00 h')
+  })
+
+  test('shows the hours of the projects as billed, without amounts', async () => {
+    api.getMonthlyReport.mockResolvedValue(unitReport)
+    renderReports('/reports/1')
+
+    await screen.findByText('Konzept')
+
+    expect(line('Website · 1:00 h')).toBeInTheDocument()
+    expect(line('Wartung · 1:00 h')).toBeInTheDocument()
+  })
+
+  test('names the unit in a sentence', async () => {
+    api.getMonthlyReport.mockResolvedValue(unitReport)
+    renderReports('/reports/1')
+
+    expect(await screen.findByText('Monatsstunden je Projekt auf volle Stunden aufgerundet.')).toBeInTheDocument()
+  })
+
+  test.each([
+    [30, 'en', 'Monthly hours of each project rounded up to half hours.', 'Rounding up to 0.5 hours'],
+    [60, 'en', 'Monthly hours of each project rounded up to full hours.', 'Rounding up to 1 hour'],
+    [30, 'de', 'Monatsstunden je Projekt auf halbe Stunden aufgerundet.', 'Aufrundung auf 0,5 Stunden'],
+  ])('names a unit of %i minutes in %s', async (unit, locale, sentence, label) => {
+    switchLocale(locale)
+    api.getMonthlyReport.mockResolvedValue({ ...unitReport, billableUnit: unit })
+    renderReports('/reports/1')
+
+    expect(await screen.findByText(sentence)).toBeInTheDocument()
+    expect(screen.getAllByText(label)).toHaveLength(2)
+  })
+
+  test('names the unit even when the setting for the rounding sentence is off, next to the rule when it is on', async () => {
+    settings.values.showRoundingNote = true
+    api.getMonthlyReport.mockResolvedValue({ ...unitReport, rounding: { minutes: 15, direction: 'up' } })
+    renderReports('/reports/1')
+
+    expect(await screen.findByText('Stunden auf Viertelstunden aufgerundet.')).toBeInTheDocument()
+    expect(screen.getByText('Monatsstunden je Projekt auf volle Stunden aufgerundet.')).toBeInTheDocument()
+  })
+
+  test('with amounts: the adjustment lines have their amount, the project lines show billed hours x rate, the total is the sum', async () => {
+    settings.values.showAmounts = true
+    api.getMonthlyReport.mockResolvedValue(unitReportWithAmounts)
+    renderReports('/reports/1')
+
+    await screen.findByText('Konzept')
+
+    const adjustments = screen.getAllByText('Aufrundung auf 1 Stunde').map((cell) => cell.closest('tr'))
+    expect(adjustments[0]).toHaveTextContent('+0:20 h+31,66 €')
+    expect(adjustments[1]).toHaveTextContent('+0:50 h+66,67 €')
+    expect(line('Website · 1:00 h · 95,00 €/h · 95,00 €')).toBeInTheDocument()
+    expect(line('Wartung · 1:00 h · 80,00 €/h · 80,00 €')).toBeInTheDocument()
+    expect(total()).toHaveTextContent('Gesamt2:00 h175,00 €')
+  })
+
+  test('a project exactly on the unit has no adjustment line', async () => {
+    api.getMonthlyReport.mockResolvedValue({
+      ...unitReport,
+      projects: [{ projectId: 7, name: 'Website', hours: '1.00', adjustmentHours: '0.00' }, unitReport.projects[1]],
+      totalHours: '2.00',
+    })
+    renderReports('/reports/1')
+
+    await screen.findByText('Konzept')
+
+    expect(screen.getAllByText('Aufrundung auf 1 Stunde')).toHaveLength(1)
+    expect(screen.getByText('Aufrundung auf 1 Stunde').closest('tr')).toHaveTextContent('Wartung')
+  })
+
+  test('a project with only a running entry has 0:00 h and no adjustment line', async () => {
+    const running = { id: 4, project_id: 7, project_name: 'Website', hourly_rate: '95.00', start_time: '2026-09-22T08:00:00Z', end_time: null, description: 'läuft' }
+    api.getMonthlyReport.mockResolvedValue({ entries: [running], billableUnit: 60, projects: [{ projectId: 7, name: 'Website', hours: '0.00', adjustmentHours: '0.00' }], totalHours: '0.00' })
+    renderReports('/reports/1')
+
+    await screen.findByText('läuft')
+
+    expect(screen.queryByText('Aufrundung auf 1 Stunde')).not.toBeInTheDocument()
+    expect(total()).toHaveTextContent('Gesamt0:00 h')
+    expect(line('Website · 0:00 h')).toBeInTheDocument()
+  })
+
+  test('a month without entries shows the unit sentence and the empty message, no adjustment', async () => {
+    api.getMonthlyReport.mockResolvedValue({ entries: [], billableUnit: 60, projects: [], totalHours: '0.00' })
+    renderReports('/reports/1')
+
+    expect(await screen.findByText('Monatsstunden je Projekt auf volle Stunden aufgerundet.')).toBeInTheDocument()
+    expect(screen.queryByText('Aufrundung auf 1 Stunde')).not.toBeInTheDocument()
+  })
+
+  test('a report without a unit has no adjustment line and no sentence about the unit', async () => {
+    api.getMonthlyReport.mockResolvedValue(report)
+    renderReports('/reports/1')
+
+    await screen.findByText('Konzept')
+
+    expect(screen.queryByText(/Aufrundung auf/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/je Projekt/)).not.toBeInTheDocument()
+    expect(total()).toHaveTextContent('Gesamt2:30 h')
+  })
+
+  test('follows a language switch for the sentence and the adjustment lines', async () => {
+    api.getMonthlyReport.mockResolvedValue(unitReport)
+    renderReports('/reports/1')
+    await screen.findByText('Konzept')
+
+    switchLocale('en')
+
+    expect(await screen.findByText('Monthly hours of each project rounded up to full hours.')).toBeInTheDocument()
+    expect(screen.getAllByText('Rounding up to 1 hour')).toHaveLength(2)
+  })
+
+  test.each(['de', 'en'])('has no detectable accessibility violations in %s, without and with amounts', async (locale) => {
+    switchLocale(locale)
+    settings.values.showAmounts = true
+    api.getMonthlyReport.mockImplementation((customerId, month, year, amounts) => Promise.resolve(amounts ? unitReportWithAmounts : unitReport))
+    const { container } = renderReports('/reports/1')
+    await screen.findByText('Konzept')
+    expect(screen.getAllByText(locale === 'de' ? 'Aufrundung auf 1 Stunde' : 'Rounding up to 1 hour')).toHaveLength(2)
+    expect(screen.getByRole('row', { name: /^(Gesamt|Total)/ })).toHaveTextContent(/175[.,]00/)
+    expect(await axe(container)).toHaveNoViolations()
+  })
+
+  test.each(['de', 'en'])('has no detectable accessibility violations without amounts in %s', async (locale) => {
+    switchLocale(locale)
+    api.getMonthlyReport.mockResolvedValue(unitReport)
+    const { container } = renderReports('/reports/1')
+    await screen.findByText('Konzept')
+
+    expect(await axe(container)).toHaveNoViolations()
+  })
+})

@@ -111,6 +111,24 @@ describe('settingsController', () => {
     expect(Settings.update).not.toHaveBeenCalled();
   });
 
+  test.each([[0], [30], [60]])('update saves billableUnitMinutes: %s', async (value) => {
+    Settings.update.mockResolvedValue({});
+
+    await controller.update({ body: { billableUnitMinutes: value } }, mockResponse());
+
+    expect(Settings.update).toHaveBeenCalledWith({ billableUnitMinutes: value });
+  });
+
+  test.each([[1], [15], [45], [90], [120], [-30], ['30'], ['60'], [30.5], [null], [true], [[30]]])('update rejects %j as billableUnitMinutes', async (value) => {
+    const res = mockResponse();
+
+    await controller.update({ body: { billableUnitMinutes: value } }, res);
+
+    expect(res.status).toHaveBeenCalledWith(400);
+    expect(res.json).toHaveBeenCalledWith({ error: 'Invalid value for billableUnitMinutes' });
+    expect(Settings.update).not.toHaveBeenCalled();
+  });
+
   test.each([['up'], ['nearest']])('update saves roundingDirection: %s', async (value) => {
     Settings.update.mockResolvedValue({});
     const res = mockResponse();

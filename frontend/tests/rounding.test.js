@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { roundingNote, roundingOfEntries } from '@/rounding'
+import { billableUnitAdjustment, billableUnitNote, roundingNote, roundingOfEntries } from '@/rounding'
 import { settingsGroups } from '@/settingsGroups'
 
 describe('roundingNote', () => {
@@ -93,5 +93,20 @@ describe('every rounding step offered in the settings has a sentence', () => {
 
     expect(note).not.toBeNull()
     expect(note.message).toMatch(/^Hours rounded/)
+  })
+})
+
+describe('the billable unit texts', () => {
+  test.each([
+    [30, 'Monthly hours of each project rounded up to half hours.', 'Rounding up to 0.5 hours'],
+    [60, 'Monthly hours of each project rounded up to full hours.', 'Rounding up to 1 hour'],
+  ])('name the unit of %i minutes', (unit, sentence, adjustment) => {
+    expect(billableUnitNote(unit).message).toBe(sentence)
+    expect(billableUnitAdjustment(unit).message).toBe(adjustment)
+  })
+
+  test.each([[0], [15], [45], [undefined], [null]])('name nothing for %j', (unit) => {
+    expect(billableUnitNote(unit)).toBeNull()
+    expect(billableUnitAdjustment(unit)).toBeNull()
   })
 })

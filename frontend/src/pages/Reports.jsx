@@ -15,7 +15,7 @@ import Duration from '../components/Duration'
 import EntryText from '../components/EntryText'
 import { forgetStoredShowAmounts } from '../reportOptions'
 import { idFromParam, periodFromParam, reportListPath, reportPath } from '../routes'
-import { roundingNote } from '../rounding'
+import { billableUnitAdjustment, billableUnitNote, roundingNote } from '../rounding'
 import { languageName } from '../reportLanguage'
 import NotFound from './NotFound'
 import ReportList from './ReportList'
@@ -43,6 +43,20 @@ function projectHours(entries) {
     byId.set(entry.project_id, project)
   }
   return [...byId.values()]
+}
+
+// The whole minutes of a project line's hours ("3.50" is 210); the server's hours are decimal strings
+const minutesOfHours = (hours) => Math.round(Number(hours) * 60)
+
+// The figures of a report that depend on the billable unit: the unit (minutes, 0 for none), the project lines with their billed
+// and adjustment minutes, the ones that were rounded up, and the total minutes (the billed projects with a unit, else the entries)
+function billedFigures(report) {
+  const unit = report?.billableUnit ?? 0
+  const billedProjects = unit > 0 ? report.projects.map((p) => ({ ...p, minutes: minutesOfHours(p.hours), adjustmentMinutes: minutesOfHours(p.adjustmentHours) })) : []
+  const totalMinutes = !report ? 0 : unit > 0
+    ? billedProjects.reduce((sum, p) => sum + p.minutes, 0)
+    : report.entries.reduce((sum, entry) => sum + entryMinutes(entry), 0)
+  return { unit, billedProjects, adjusted: billedProjects.filter((p) => p.adjustmentMinutes > 0), totalMinutes }
 }
 
 const currentPeriod = () => {
@@ -159,8 +173,13 @@ function ReportView({ customers, settings }) {
   const hasEntries = report?.entries.length > 0
   // The report on screen follows what it was loaded with, so a toggle never meets a report without amounts
   const withAmounts = report?.totalAmount !== undefined
-  const totalMinutes = report ? report.entries.reduce((sum, entry) => sum + entryMinutes(entry), 0) : 0
+  // With a billable unit the hours of a project are rounded up to it, and the total is the sum of the projects; the table shows
+  // an adjustment line for each project that was rounded up, so the entries, the adjustments and the total add up
+  const { unit, billedProjects, adjusted, totalMinutes } = billedFigures(report)
   const minutesByProject = new Map(report ? projectHours(report.entries).map((p) => [p.id, p.minutes]) : [])
+  const billedMinutesByProject = new Map(billedProjects.map((p) => [p.projectId, p.minutes]))
+  const unitSentence = billableUnitNote(unit)
+  const adjustmentLabel = billableUnitAdjustment(unit)
   // The sentence that names the rounding rule: only when the hours of this report are rounded and the setting says so
   const roundingSentence = settings.values?.showRoundingNote ? roundingNote(report?.rounding) : null
   // Which language the PDF and the CSV will use: the customer's own report language, else the one of the app. The screen
@@ -281,6 +300,7 @@ function ReportView({ customers, settings }) {
                 <Trans>Report {reportCustomer} – {reportPeriod}</Trans>
               </h2>
               {roundingSentence && <p className="mt-1.5 text-sm text-muted">{i18n._(roundingSentence)}</p>}
+              {unitSentence && <p className="mt-1.5 text-sm text-muted">{i18n._(unitSentence)}</p>}
             </div>
             {hasEntries && (
               <div>
@@ -312,10 +332,10 @@ function ReportView({ customers, settings }) {
                       {withAmounts
                         ? report.projects.map((p) => (
                           <li key={p.projectId}>
-                            {p.name} · <Duration minutes={minutesByProject.get(p.projectId)} /> · {formatRate(i18n, p.hourlyRate)} · {formatAmount(i18n, p.amount)}
+                            {p.name} · <Duration minutes={billedMinutesByProject.get(p.projectId) ?? minutesByProject.get(p.projectId)} /> · {formatRate(i18n, p.hourlyRate)} · {formatAmount(i18n, p.amount)}
                           </li>
                         ))
-                        : projectHours(report.entries).map((p) => (
+                        : (unit > 0 ? billedProjects.map((p) => ({ id: p.projectId, name: p.name, minutes: p.minutes })) : projectHours(report.entries)).map((p) => (
                           <li key={p.id}>{p.name} · <Duration minutes={p.minutes} /></li>
                         ))}
                     </ul>
@@ -347,6 +367,17 @@ function ReportView({ customers, settings }) {
                         <td className={`${cell} whitespace-nowrap text-right font-mono text-sm`}><Duration minutes={entryMinutes(entry)} /></td>
                         {withAmounts && (
                           <td className={`${cell} whitespace-nowrap text-right font-mono text-sm`}>{formatAmount(i18n, entry.amount)}</td>
+                        )}
+                      </tr>
+                    ))}
+                    {adjusted.map((p) => (
+                      <tr key={`adjustment-${p.projectId}`}>
+                        <td className={cell} />
+                        <td className={cell}>{p.name}</td>
+                        <td className={cell}>{i18n._(adjustmentLabel)}</td>
+                        <td className={`${cell} whitespace-nowrap text-right font-mono text-sm`}>+<Duration minutes={p.adjustmentMinutes} /></td>
+                        {withAmounts && (
+                          <td className={`${cell} whitespace-nowrap text-right font-mono text-sm`}>{Number(p.adjustmentAmount) < 0 ? '-' : '+'}{formatAmount(i18n, Math.abs(Number(p.adjustmentAmount)))}</td>
                         )}
                       </tr>
                     ))}

@@ -531,3 +531,74 @@ describe('generateReportPDF with tasks', () => {
     expect(await run('de')).toContain('Fix login: review; redirect');
   });
 });
+
+describe('a report with a billable unit', () => {
+  const work = (overrides) => ({ project_id: 1, hourly_rate: '60.00', start_time: '2026-03-02T08:00:00Z', end_time: '2026-03-02T08:20:00Z', project_name: 'Website', description: null, ...overrides });
+  const list = [work(), work({ start_time: '2026-03-03T08:00:00Z', end_time: '2026-03-03T08:20:00Z' }), work({ project_id: 2, project_name: 'App', hourly_rate: '30.00', end_time: '2026-03-02T09:00:00Z' })];
+  const run = async (overrides, entriesToDraw = list) => {
+    await generateReportPDF(entriesToDraw, { customerName: 'Muster GmbH', month: 3, year: 2026, locale: 'en', ...overrides });
+    return PDFDocument.last.texts.map((value) => value.replace(/\s/g, ' '));
+  };
+
+  test('names the unit under the title, and the report without a unit has no such sentence', async () => {
+    expect(await run({ unit: 60 })).toContain('Monthly hours of each project rounded up to full hours.');
+    expect(await run({ unit: 30 })).toContain('Monthly hours of each project rounded up to half hours.');
+    expect((await run({ unit: 0 })).join('|')).not.toMatch(/each project/);
+    expect((await run({})).join('|')).not.toMatch(/each project/);
+  });
+
+  test('names the unit in German', async () => {
+    expect(await run({ locale: 'de', unit: 60 })).toContain('Monatsstunden je Projekt auf volle Stunden aufgerundet.');
+  });
+
+  test('names the rounding rule and the unit, one after the other', async () => {
+    const written = await run({ unit: 60, rounding: { minutes: 15, direction: 'up' } });
+
+    expect(written.indexOf('Hours rounded up to quarter hours.')).toBeGreaterThan(-1);
+    expect(written.indexOf('Monthly hours of each project rounded up to full hours.')).toBe(written.indexOf('Hours rounded up to quarter hours.') + 1);
+  });
+
+  test('without amounts it draws the per project block with the hours only, the adjustment and the billed total', async () => {
+    const written = await run({ unit: 60 });
+
+    // Website 40 -> 1:00, App exactly 1:00; the rows 0:20 + 0:20 + 1:00 and the adjustment +0:20 add up to 2:00
+    expect(written).toEqual(expect.arrayContaining(['Per project', 'Website', 'App', '1:00 h', 'Rounding up to 1 hour', '+0:20 h', 'TOTAL HOURS:', '2:00 h']));
+    expect(written).not.toContain('Rate');
+    expect(written).not.toContain('TOTAL AMOUNT:');
+    expect(written.filter((text) => text.endsWith('/h'))).toEqual([]);
+  });
+
+  test('with amounts it adds rate, amount and the adjustment amount, and the total amount is the billed one', async () => {
+    const written = await run({ unit: 60, amounts: true });
+
+    // Website: 60 min x 60.00 = 60.00 (rows 20.00 + 20.00, adjustment +20.00); App: 60 min x 30.00 = 30.00
+    expect(written).toEqual(expect.arrayContaining(['Per project', 'Rate', '€60.00/h', '€30.00/h', '€60.00', '€30.00', 'Rounding up to 1 hour', '+0:20 h', '+€20.00', 'TOTAL AMOUNT:', '€90.00', '2:00 h']));
+  });
+
+  test('a project exactly on the unit has no adjustment line', async () => {
+    const written = await run({ unit: 60 }, [work({ end_time: '2026-03-02T09:00:00Z' })]);
+
+    expect(written).not.toContain('Rounding up to 1 hour');
+    expect(written).toEqual(expect.arrayContaining(['Per project', '1:00 h', 'TOTAL HOURS:']));
+  });
+
+  test('writes the adjustment line in German', async () => {
+    const written = await run({ locale: 'de', unit: 30, amounts: true });
+
+    expect(written).toEqual(expect.arrayContaining(['Aufrundung auf 0,5 Stunden']));
+  });
+
+  test('a report without a unit and without amounts has no per project block and its total is the sum of the entries', async () => {
+    const written = await run({});
+
+    expect(written).not.toContain('Per project');
+    expect(written).toEqual(expect.arrayContaining(['TOTAL HOURS:', '1:40 h']));
+  });
+
+  test('a running entry only gives a total of 0:00 h and no adjustment', async () => {
+    const written = await run({ unit: 60 }, [work({ end_time: null })]);
+
+    expect(written).toEqual(expect.arrayContaining(['TOTAL HOURS:', '0:00 h']));
+    expect(written).not.toContain('Rounding up to 1 hour');
+  });
+});

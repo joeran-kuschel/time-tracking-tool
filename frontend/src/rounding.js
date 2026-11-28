@@ -17,6 +17,16 @@ const NOTES = {
 
 const MIXED = msg`Rounding differs by customer.`
 
+// The sentence that names the billable unit of a report in minutes (30 or 60), and the name of the adjustment line of a
+// project that was rounded up to it, as msg descriptors; null for no unit
+const UNIT_NOTES = {
+  30: msg`Monthly hours of each project rounded up to half hours.`,
+  60: msg`Monthly hours of each project rounded up to full hours.`,
+}
+const UNIT_ADJUSTMENTS = { 30: msg`Rounding up to 0.5 hours`, 60: msg`Rounding up to 1 hour` }
+export const billableUnitNote = (unit) => UNIT_NOTES[unit] ?? null
+export const billableUnitAdjustment = (unit) => UNIT_ADJUSTMENTS[unit] ?? null
+
 export const roundingNote = (rounding) => (rounding?.mixed ? MIXED : NOTES[`${rounding?.direction}-${rounding?.minutes}`] ?? null)
 
 // The rule the server applied to the figures made of a list of entries: { minutes, direction } when all counted entries
