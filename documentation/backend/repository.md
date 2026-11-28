@@ -22,7 +22,7 @@ The ruleset "Protect main" on GitHub protects `main`: changes arrive only throug
 `backend tests` and `frontend tests` of the `Tests` workflow have to pass, and `main` cannot be force-pushed or deleted.
 A pull request needs no approving review (the maintainer is the only one), and the branch does not have to be up to
 date with `main` before it is merged. The maintainer's Admin role can bypass the ruleset; the working rules still say
-to use pull requests (`CLAUDE.md`). The ruleset allows merge, squash and rebase; the habit is a merge commit
+to use pull requests (`CLAUDE.md`, `/pr-process`). The ruleset allows merge, squash and rebase; the habit is a merge commit
 (`gh pr merge --merge`). The repository setting "Delete branch on merge" is on, so GitHub deletes the branch afterwards.
 A pull request names the issue it implements with `Closes #<number>`.
 
@@ -65,4 +65,4 @@ linked from `README.md` and `CONTRIBUTING.md`; and that relative links in `READM
 
 `backend/tests/documentation.test.js` checks that every chapter under `documentation/ui/` and `documentation/backend/` is linked
 once from `documentation/README.md`, that every link there points to an existing file, and that the `documentation/…md`
-paths named in `CLAUDE.md` exist.
+paths named in `CLAUDE.md`, in `.claude/rules/*.md` and in the two workflow skills exist, that their relative links point to existing files, that every rule names the paths it applies to, and that the Kubernetes rule applies every manifest in the right order.

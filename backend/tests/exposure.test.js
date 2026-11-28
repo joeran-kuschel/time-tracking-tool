@@ -144,8 +144,8 @@ describe('docs list the policies in the apply order', () => {
     expect(text.indexOf('kubectl apply -f k8s/network-policy-backend.yaml')).toBeGreaterThan(ingress);
   });
 
-  test('CLAUDE.md applies every manifest except the namespace, the policies after the ingress', () => {
-    const loop = read('CLAUDE.md').match(/for f in (.+); do kubectl apply/)[1].split(/\s+/);
+  test('the Kubernetes rule applies every manifest except the namespace, the policies after the ingress', () => {
+    const loop = read('.claude', 'rules', 'kubernetes.md').match(/for f in (.+); do kubectl apply/)[1].split(/\s+/);
     const applied = fs.readdirSync(path.join(rootDir, 'k8s'))
       .filter((f) => f.endsWith('.yaml') && f !== 'namespace.yaml')
       .map((f) => f.replace(/\.yaml$/, ''));

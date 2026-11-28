@@ -38,7 +38,7 @@ addresses](../ui/navigation.md)). The one route that takes a large body is `/api
 [Network exposure](#network-exposure).
 
 - It needs an ingress controller with the class `nginx`, installed once per cluster (ingress-nginx via Helm, command in
-  `CLAUDE.md` and `k8s/README.md`). Other apps add their own Ingress with their own host to the same controller.
+  `README.md` and `k8s/README.md`). Other apps add their own Ingress with their own host to the same controller.
 - Docker Desktop publishes the controller's LoadBalancer on ports 80 and 443 of **all network interfaces**, not only
   localhost. Anyone on the same network who sends `Host: time-tracking.local` reaches the login page and the API, which
   answers `401` without a login ([Authentication](authentication.md)).
@@ -117,7 +117,7 @@ recreated, run `docker compose restart frontend`, otherwise nginx keeps the old 
 
 ## Build and deploy
 
-The exact commands are in `CLAUDE.md` and `k8s/README.md`. In short:
+The exact commands are in `README.md` and `k8s/README.md` (and the `/deploy` skill for an update). In short:
 
 1. Build both images. The Dockerfiles install exactly the versions in `package-lock.json` (`npm ci`).
 2. Load them into the cluster node. Docker Desktop runs Kubernetes in **kind** mode, which has its own image store,

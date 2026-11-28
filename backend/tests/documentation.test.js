@@ -25,12 +25,29 @@ describe('documentation/README.md', () => {
   });
 });
 
-describe('CLAUDE.md', () => {
+// CLAUDE.md, the rules and the skills point to chapters and files; a moved or renamed one must not leave a dead pointer
+const guidance = ['CLAUDE.md', ...fs.readdirSync(path.join(root, '.claude', 'rules')).map((f) => `.claude/rules/${f}`), '.claude/skills/pr-process/SKILL.md', '.claude/skills/deploy/SKILL.md'];
+
+describe.each(guidance)('%s', (file) => {
+  const text = fs.readFileSync(path.join(root, file), 'utf8');
+
   it('points only to documentation chapters that exist', () => {
-    const text = fs.readFileSync(path.join(root, 'CLAUDE.md'), 'utf8');
     const refs = [...text.matchAll(/`(documentation\/[\w./-]+\.md)`/g)].map((m) => m[1]);
-    expect(refs.length).toBeGreaterThan(0);
     refs.forEach((ref) => expect(fs.existsSync(path.join(root, ref))).toBe(true));
+  });
+
+  it('has relative links that point to existing files', () => {
+    const links = [...text.matchAll(/\]\((?!https?:|#|mailto:)([^)\s#]+)(?:#[^)]*)?\)/g)].map((m) => m[1]);
+    links.forEach((link) => expect(fs.existsSync(path.resolve(path.dirname(path.join(root, file)), link))).toBe(true));
+  });
+});
+
+describe('.claude/rules', () => {
+  const rules = fs.readdirSync(path.join(root, '.claude', 'rules'));
+
+  it.each(rules)('%s names the paths it applies to', (file) => {
+    const text = fs.readFileSync(path.join(root, '.claude', 'rules', file), 'utf8');
+    expect(text).toMatch(/^---\npaths:\n(  - ".+"\n)+---\n/);
   });
 });
 

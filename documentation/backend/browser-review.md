@@ -1,6 +1,6 @@
 # Reviewing a change in the browser
 
-Every new feature is shown in the browser before it is merged (see `CLAUDE.md`). The review must not touch the real
+Every new feature is shown in the browser before it is merged (see `CLAUDE.md` and the `/pr-process` skill). The review must not touch the real
 database of the cluster, so it runs against a throwaway Postgres with sample data. Nothing of it stays behind.
 
 ## What runs

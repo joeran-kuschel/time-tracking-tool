@@ -15,8 +15,14 @@ yarn.lock
 .vscode/
 .idea/
 .claude/*
-# Shared Claude Code agents (the code reviewer and the test engineer) are in git; the rest of .claude/ stays local
+# Shared Claude Code agents (the code reviewer and the test engineer), the rules and the workflow skills are in git; the rest
+# of .claude/ stays local
 !.claude/agents/
+!.claude/rules/
+!.claude/skills/
+.claude/skills/*
+!.claude/skills/pr-process/
+!.claude/skills/deploy/
 *.swp
 *.swo
 *~

@@ -50,7 +50,7 @@ and then `SELECT 'restore-complete';` as the last lines. It reports success only
 
 ### After a cluster reset
 
-1. Deploy the app again (see `CLAUDE.md` or `k8s/README.md`). Postgres starts with an empty schema.
+1. Deploy the app again (see `README.md` or `k8s/README.md`). Postgres starts with an empty schema.
 2. Restore the newest backup: `k8s/restore-db.sh "$(ls -1t ~/TimeTrackingBackups/*.sql.gz | head -1)"`.
 
 ## Configuration

@@ -1,6 +1,6 @@
 # Accessibility
 
-The UI has to meet WCAG 2.2 level AA (see `CLAUDE.md`). This chapter lists what is in place and what is still missing.
+The UI has to meet WCAG 2.2 level AA (see `CLAUDE.md` and `.claude/rules/frontend.md`). This chapter lists what is in place and what is still missing.
 
 ## In place
 
