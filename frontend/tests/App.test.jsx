@@ -1480,7 +1480,7 @@ describe('App', () => {
     expect(within(dialog).getByLabelText('Stundensatz (€)')).toHaveValue(85)
     await userEvent.type(within(dialog).getByLabelText('Name'), 'App')
     await userEvent.click(within(dialog).getByRole('button', { name: 'Speichern' }))
-    expect(api.createProject).toHaveBeenLastCalledWith(1, 'App', 85)
+    expect(api.createProject).toHaveBeenLastCalledWith(1, 'App', 85, { hours: null, amount: null })
 
     await userEvent.click(await screen.findByRole('button', { name: 'Neues Projekt' }))
     const again = screen.getByRole('dialog', { name: 'Neues Projekt' })
@@ -1488,7 +1488,7 @@ describe('App', () => {
     await userEvent.type(within(again).getByLabelText('Stundensatz (€)'), '99.5')
     await userEvent.type(within(again).getByLabelText('Name'), 'Other')
     await userEvent.click(within(again).getByRole('button', { name: 'Speichern' }))
-    expect(api.createProject).toHaveBeenLastCalledWith(1, 'Other', 99.5)
+    expect(api.createProject).toHaveBeenLastCalledWith(1, 'Other', 99.5, { hours: null, amount: null })
   })
 
   test('the form for a new project starts without a rate when there is no default, as before', async () => {
@@ -1544,7 +1544,7 @@ describe('App', () => {
     await userEvent.type(within(dialog).getByLabelText('Stundensatz (€)'), '95')
     await userEvent.click(within(dialog).getByRole('button', { name: 'Speichern' }))
 
-    expect(api.createProject).toHaveBeenCalledWith(1, 'App', 95)
+    expect(api.createProject).toHaveBeenCalledWith(1, 'App', 95, { hours: null, amount: null })
     expect(await screen.findByRole('button', { name: /App/, pressed: false })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Website/, pressed: true })).toBeInTheDocument()
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()

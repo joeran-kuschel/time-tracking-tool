@@ -12,6 +12,8 @@ import MonthSummary from '../components/MonthSummary'
 import { roundingOfEntries } from '../rounding'
 import { monthValue, rateMonthLabel, rateMonthOptions } from '../rates'
 import RateHistory from '../components/RateHistory'
+import BudgetStatus from '../components/BudgetStatus'
+import { budgetStatuses } from '../budget'
 import { GLOBAL_UNIT, billableUnitFieldOf, billableUnitOptions, billableUnitValueOf, ownBillableUnitLabel } from '../customerBillableUnit'
 import { GLOBAL_ROUNDING, ownRoundingLabel, roundingFieldsOf, roundingOptions, roundingValueOf } from '../customerRounding'
 import { APP_LANGUAGE, reportLanguageFieldOf, reportLanguageOptions, reportLanguageValueOf } from '../reportLanguage'
@@ -70,6 +72,9 @@ function TimeTracking({ customers, onCustomersChange, timer, settings }) {
   const [rates, setRates] = useState([])
   // The reports already sent that a changed rate reaches, from the last save: [{ year, month }]
   const [sentReports, setSentReports] = useState([])
+  // How much of the budget of each project of a customer is used (budget.js), { customerId, uses }; none until it is loaded, and
+  // the page works without it (a budget is then not shown at all, rather than as unused)
+  const [budgets, setBudgets] = useState(null)
   // The open add dialog: 'customer', 'project', 'entry' or null
   const [dialog, setDialog] = useState(null)
   const [runAdd, addError, clearAddError] = useAction()
@@ -183,7 +188,22 @@ function TimeTracking({ customers, onCustomersChange, timer, settings }) {
     choose(trackingPath(selectedCustomerId, projectId === selectedProjectId ? null : projectId))
 
   // All entries of the customer; a selected project only narrows what is shown
+  // Counts the requests, so only the answer to the latest one is used
+  const latestBudgets = useRef(0)
+  const loadBudgets = async (customerId) => {
+    const request = ++latestBudgets.current
+    try {
+      const data = await api.getProjectBudgets(customerId)
+      if (request === latestBudgets.current && customerId === shownCustomerId.current) setBudgets({ customerId, uses: data })
+    } catch {
+      // The budget is extra information: without it the page shows the entries as before. A figure that could not be renewed is
+      // dropped rather than shown as current.
+      if (request === latestBudgets.current) setBudgets(null)
+    }
+  }
+
   const loadEntries = async (customerId) => {
+    loadBudgets(customerId)
     const today = new Date()
     const month = { month: today.getMonth() + 1, year: today.getFullYear() }
     const data = await runEntriesAction(() => Promise.all([api.getCustomerTimeEntries(customerId), api.getCustomerBilling(customerId, month)]), msg`Entries could not be loaded.`)
@@ -330,20 +350,34 @@ function TimeTracking({ customers, onCustomersChange, timer, settings }) {
   const projectFields = [
     { name: 'name', label: t`Name`, required: true },
     { name: 'hourlyRate', label: t`Hourly rate (€)`, type: 'number', min: 0, step: 0.01 },
+    { name: 'budgetHours', label: t`Budget in hours (optional)`, type: 'number', min: 0.01, step: 0.01 },
+    { name: 'budgetAmount', label: t`Budget in € (optional)`, type: 'number', min: 0.01, step: 0.01 },
   ]
+  // A budget is hours or an amount, not both, and more than 0 (the backend refuses anything else)
+  const validateProject = ({ budgetHours, budgetAmount }) => {
+    if (budgetHours !== '' && budgetAmount !== '') return { field: 'budgetAmount', message: t`Enter a budget in hours or in €, not both.` }
+    if (budgetHours !== '' && !(Number(budgetHours) > 0)) return { field: 'budgetHours', message: t`The budget must be greater than 0.` }
+    if (budgetAmount !== '' && !(Number(budgetAmount) > 0)) return { field: 'budgetAmount', message: t`The budget must be greater than 0.` }
+    return null
+  }
+  const toBudget = ({ budgetHours, budgetAmount }) => ({ hours: budgetHours === '' ? null : Number(budgetHours), amount: budgetAmount === '' ? null : Number(budgetAmount) })
   // Editing also asks from which month a changed rate applies (the rate history: earlier months keep their rate)
   const projectForm = {
     legend: t`Edit project`,
     fields: [...projectFields, { name: 'validFrom', label: t`A changed rate applies from`, type: 'select', options: rateMonthOptions(i18n) }],
-    toValues: (p) => ({ name: p.name, hourlyRate: String(Number(p.hourly_rate)), validFrom: monthValue(new Date()) }),
+    toValues: (p) => ({
+      name: p.name, hourlyRate: String(Number(p.hourly_rate)), validFrom: monthValue(new Date()),
+      budgetHours: p.budget_hours == null ? '' : String(Number(p.budget_hours)), budgetAmount: p.budget_amount == null ? '' : String(Number(p.budget_amount)),
+    }),
+    validate: validateProject,
   }
   const toRate = (value) => (value === '' ? 0 : Number(value))
   // What the form for a new project starts with (Settings: default hourly rate); empty without a default or before the settings are loaded
   const defaultRate = settings?.values?.defaultHourlyRate
 
-  const addProject = async ({ name, hourlyRate }) => {
+  const addProject = async ({ name, hourlyRate, ...budget }) => {
     const created = await runAdd(
-      () => api.createProject(selectedCustomerId, name.trim(), toRate(hourlyRate)),
+      () => api.createProject(selectedCustomerId, name.trim(), toRate(hourlyRate), toBudget(budget)),
       msg`Project could not be created.`
     )
     if (created) {
@@ -353,8 +387,8 @@ function TimeTracking({ customers, onCustomersChange, timer, settings }) {
     return created
   }
 
-  const updateProject = async (project, { name, hourlyRate, validFrom }) => {
-    const saved = await api.updateProject(project.id, name.trim(), toRate(hourlyRate), validFrom)
+  const updateProject = async (project, { name, hourlyRate, validFrom, ...budget }) => {
+    const saved = await api.updateProject(project.id, name.trim(), toRate(hourlyRate), validFrom, toBudget(budget))
     setSentReports(saved?.sentReports ?? [])
     // The entries carry the rate of their month, so a changed rate needs them (and the month summary) again
     await Promise.all([loadProjects(selectedCustomerId), loadRates(project.id), refreshEntries()])
@@ -414,6 +448,7 @@ function TimeTracking({ customers, onCustomersChange, timer, settings }) {
     return Boolean(done)
   }
 
+  const budgetOf = budgets?.customerId === selectedCustomerId ? budgetStatuses(projects, budgets.uses) : new Map()
   const archivedProjectIds = new Set(projects.filter((p) => projectIsArchived(p, selectedCustomer)).map((p) => p.id))
   const visibleEntries = selectedProject ? entries.filter((e) => e.project_id === selectedProject.id) : entries
   const entriesOf = selectedProject?.name ?? selectedCustomer?.name
@@ -429,6 +464,8 @@ function TimeTracking({ customers, onCustomersChange, timer, settings }) {
         )}
         {visibleProjects.map((project) => {
           const selected = project.id === selectedProjectId
+          const budget = budgetOf.get(project.id)
+          const percent = budget?.percent
           return (
             <button
               key={project.id}
@@ -439,6 +476,8 @@ function TimeTracking({ customers, onCustomersChange, timer, settings }) {
               {project.name}
               <span className={selected ? 'font-normal text-on-fill/90' : 'text-muted'}>{formatRate(i18n, project.hourly_rate)}</span>
               {isArchived(project) && <span className={`text-xs ${selected ? 'text-on-fill/90' : 'text-muted'}`}><Trans>Archived</Trans></span>}
+              {budget?.level === 'nearly' && <span className="text-xs font-semibold"><Trans>{percent} % of budget</Trans></span>}
+              {budget?.level === 'over' && <span className="text-xs font-semibold"><Trans>Budget used up</Trans></span>}
             </button>
           )
         })}
@@ -549,6 +588,7 @@ function TimeTracking({ customers, onCustomersChange, timer, settings }) {
             ) : (
               projectFilter(null)
             )}
+            {selectedProject && budgetOf.has(selectedProject.id) && <BudgetStatus status={budgetOf.get(selectedProject.id)} />}
             {selectedProject && <RateHistory rates={rates} />}
             {/* A live region that is always there, so the notice is announced when it appears (aria-live, not role="status": the page has one for the timer) */}
             <div aria-live="polite">
@@ -643,7 +683,7 @@ function TimeTracking({ customers, onCustomersChange, timer, settings }) {
           onSubmit={addCustomer} onCancel={closeDialog} error={addError} />
       </Modal>
       <Modal title={t`New project`} open={dialog === 'project'} onClose={closeDialog}>
-        <RecordForm fields={projectFields} initialValues={{ name: '', hourlyRate: defaultRate == null ? '' : String(defaultRate) }} submitLabel={t`Save`}
+        <RecordForm fields={projectFields} initialValues={{ name: '', hourlyRate: defaultRate == null ? '' : String(defaultRate), budgetHours: '', budgetAmount: '' }} validate={validateProject} submitLabel={t`Save`}
           onSubmit={addProject} onCancel={closeDialog} error={addError} />
       </Modal>
       <Modal title={t`Export CSV`} open={dialog === 'export'} onClose={closeDialog}>

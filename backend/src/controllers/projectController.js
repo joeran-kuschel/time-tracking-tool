@@ -4,7 +4,10 @@ const ProjectRate = require('../models/ProjectRate');
 const ReportStatus = require('../models/ReportStatus');
 const TimeEntry = require('../models/TimeEntry');
 const { sentReportsAffected } = require('../utils/rateImpact');
-const { currentMonth } = require('../utils/period');
+const Settings = require('../models/Settings');
+const { currentMonth, parseTimeZone } = require('../utils/period');
+const { roundingRuleOf } = require('../utils/rounding');
+const { budgetUse } = require('../utils/budgetUse');
 
 // A missing rate is allowed (0 on create, unchanged on update); otherwise a number >= 0
 const isValidRate = (rate) => rate === undefined || rate === null || (rate !== '' && Number.isFinite(Number(rate)) && Number(rate) >= 0);
@@ -29,6 +32,23 @@ async function sentReportsOf(project, validFrom, timeZone) {
   ]);
   const sent = statuses.filter((row) => row.customer_id === project.customer_id && row.status === 'sent');
   return sentReportsAffected({ validFrom, rates, startTimes, sent, timeZone });
+}
+
+const MAX_BUDGET = 1000000;
+const isBudgetValue = (value) => ['number', 'string'].includes(typeof value) && /^\d+(\.\d{1,2})?$/.test(String(value)) && Number(value) > 0 && Number(value) <= MAX_BUDGET;
+
+// The budget of the body: { budget: { hours, amount } } with a number or null on each side, { budget: undefined } when the body
+// names neither (the stored budget stays), or { error }. Naming either replaces the budget as a whole: the other one is cleared.
+// A budget is hours or an amount (EUR), not both, a positive number with at most two decimals.
+function parseBudget(body) {
+  const { budgetHours, budgetAmount } = body;
+  if (budgetHours === undefined && budgetAmount === undefined) return { budget: undefined };
+  const given = (value) => value !== undefined && value !== null && value !== '';
+  for (const [name, value] of [['budgetHours', budgetHours], ['budgetAmount', budgetAmount]]) {
+    if (given(value) && !isBudgetValue(value)) return { error: `${name} must be a number greater than 0 (up to ${MAX_BUDGET}, two decimals at most)` };
+  }
+  if (given(budgetHours) && given(budgetAmount)) return { error: 'Set either budgetHours or budgetAmount, not both' };
+  return { budget: { hours: given(budgetHours) ? Number(budgetHours) : null, amount: given(budgetAmount) ? Number(budgetAmount) : null } };
 }
 
 // A positive whole number that fits Postgres' INTEGER; anything else would only fail in the database with a 500
@@ -60,6 +80,7 @@ exports.getById = async (req, res) => {
 exports.create = async (req, res) => {
   try {
     const { customerId, name, hourlyRate } = req.body;
+    const { budget, error } = parseBudget(req.body);
 
     if (!customerId || !name) {
       return res.status(400).json({ error: 'customerId and name are required' });
@@ -67,12 +88,15 @@ exports.create = async (req, res) => {
     if (!isValidRate(hourlyRate)) {
       return res.status(400).json({ error: 'hourlyRate must be a number of at least 0' });
     }
+    if (error) {
+      return res.status(400).json({ error });
+    }
 
     if (!isValidId(customerId) || !(await Customer.getById(customerId))) {
       return res.status(400).json({ error: 'Customer not found' });
     }
 
-    const project = await Project.create(customerId, name, hourlyRate || 0);
+    const project = await Project.create(customerId, name, hourlyRate || 0, budget);
     res.status(201).json(project);
   } catch (err) {
     console.error(err);
@@ -83,9 +107,13 @@ exports.create = async (req, res) => {
 exports.update = async (req, res) => {
   try {
     const { name, hourlyRate } = req.body;
+    const { budget, error } = parseBudget(req.body);
 
     if (!name) {
       return res.status(400).json({ error: 'Name is required' });
+    }
+    if (error) {
+      return res.status(400).json({ error });
     }
     if (!isValidRate(hourlyRate)) {
       return res.status(400).json({ error: 'hourlyRate must be a number of at least 0' });
@@ -97,7 +125,7 @@ exports.update = async (req, res) => {
 
     // Whether the rate changes from validFrom on, found before it is saved
     const before = hourlyRate === undefined || hourlyRate === null ? undefined : await ProjectRate.effectiveAt(req.params.id, validFrom);
-    const project = await Project.update(req.params.id, name, hourlyRate, validFrom);
+    const project = await Project.update(req.params.id, name, hourlyRate, validFrom, budget);
     if (!project) {
       return res.status(404).json({ error: 'Project not found' });
     }
@@ -107,6 +135,32 @@ exports.update = async (req, res) => {
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: 'Failed to update project' });
+  }
+};
+
+// How much of the budget of each project of a customer is used: [{ projectId, usedMinutes, usedAmount }] for the projects that
+// have a budget (billed, see utils/budgetUse.js; usedAmount is a string with two decimals). tz: the browser's time zone, which
+// limits the months of the billable unit. An unknown customer has none.
+exports.getBudgetUse = async (req, res) => {
+  try {
+    if (!isValidId(req.params.customerId)) {
+      return res.json([]);
+    }
+    const projects = (await Project.getByCustomerId(req.params.customerId)).filter((p) => p.budget_hours !== null || p.budget_amount !== null);
+    if (projects.length === 0) {
+      return res.json([]);
+    }
+    const timeZone = parseTimeZone(req.query.tz);
+    const ids = new Set(projects.map((p) => p.id));
+    const [entries, settings] = await Promise.all([TimeEntry.getByCustomerId(req.params.customerId, timeZone), Settings.get()]);
+    const use = budgetUse(entries.filter((e) => ids.has(e.project_id)), roundingRuleOf(settings), settings.billableUnitMinutes, timeZone);
+    res.json(projects.map((p) => {
+      const { minutes = 0, cents = 0 } = use.get(p.id) ?? {};
+      return { projectId: p.id, usedMinutes: minutes, usedAmount: (cents / 100).toFixed(2) };
+    }));
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Failed to fetch the budget use' });
   }
 };
 

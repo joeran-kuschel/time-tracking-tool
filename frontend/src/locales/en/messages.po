@@ -17,7 +17,7 @@ msgstr ""
 msgid ", {share} of total"
 msgstr ", {share} of total"
 
-#: src/pages/TimeTracking.jsx:495
+#: src/pages/TimeTracking.jsx:534
 msgid ", timer running"
 msgstr ", timer running"
 
@@ -62,6 +62,10 @@ msgstr "{from} to {to}, dated {date}"
 #: src/components/dashboard/BillingTable.jsx:105
 msgid "{lastMonthName}: {sent} of {total} reports sent."
 msgstr "{lastMonthName}: {sent} of {total} reports sent."
+
+#: src/pages/TimeTracking.jsx:479
+msgid "{percent} % of budget"
+msgstr "{percent} % of budget"
 
 #: src/components/dashboard/KeyFigures.jsx:40
 msgid "{sent} of {total}"
@@ -111,7 +115,7 @@ msgstr "5 minutes"
 msgid "7 %"
 msgstr "7 %"
 
-#: src/pages/TimeTracking.jsx:337
+#: src/pages/TimeTracking.jsx:367
 msgid "A changed rate applies from"
 msgstr "A changed rate applies from"
 
@@ -142,8 +146,8 @@ msgstr "Add"
 msgid "Add a customer and a project on the Time tracking page first."
 msgstr "Add a customer and a project on the Time tracking page first."
 
-#: src/pages/TimeTracking.jsx:627
-#: src/pages/TimeTracking.jsx:652
+#: src/pages/TimeTracking.jsx:667
+#: src/pages/TimeTracking.jsx:692
 msgid "Add time"
 msgstr "Add time"
 
@@ -151,7 +155,7 @@ msgstr "Add time"
 msgid "Address"
 msgstr "Address"
 
-#: src/pages/TimeTracking.jsx:236
+#: src/pages/TimeTracking.jsx:256
 msgid "Address for invoices (optional)"
 msgstr "Address for invoices (optional)"
 
@@ -169,7 +173,7 @@ msgid "All months"
 msgstr "All months"
 
 #: src/components/EntryFilters.jsx:159
-#: src/pages/TimeTracking.jsx:427
+#: src/pages/TimeTracking.jsx:462
 msgid "All projects"
 msgstr "All projects"
 
@@ -177,7 +181,7 @@ msgstr "All projects"
 msgid "All reports"
 msgstr "All reports"
 
-#: src/pages/TimeTracking.jsx:557
+#: src/pages/TimeTracking.jsx:597
 msgid "Already sent reports now show different amounts:"
 msgstr "Already sent reports now show different amounts:"
 
@@ -208,8 +212,8 @@ msgid "Archive {name}"
 msgstr "Archive {name}"
 
 #: src/components/ArchivableOptions.jsx:15
-#: src/pages/TimeTracking.jsx:441
-#: src/pages/TimeTracking.jsx:491
+#: src/pages/TimeTracking.jsx:478
+#: src/pages/TimeTracking.jsx:530
 msgid "Archived"
 msgstr "Archived"
 
@@ -222,7 +226,7 @@ msgstr "Back to all reports"
 msgid "Back to Reports"
 msgstr "Back to Reports"
 
-#: src/pages/TimeTracking.jsx:590
+#: src/pages/TimeTracking.jsx:630
 msgid "Back to Time tracking"
 msgstr "Back to Time tracking"
 
@@ -254,7 +258,7 @@ msgstr "Billable in {monthName}"
 msgid "Billable unit differs by customer."
 msgstr "Billable unit differs by customer."
 
-#: src/pages/TimeTracking.jsx:527
+#: src/pages/TimeTracking.jsx:566
 msgid "Billable unit: {customerUnit}"
 msgstr "Billable unit: {customerUnit}"
 
@@ -273,6 +277,22 @@ msgstr "Billed hours per week, {monthName}"
 #: src/components/dashboard/BillingTable.jsx:40
 msgid "Billing · {monthName}"
 msgstr "Billing · {monthName}"
+
+#: src/pages/TimeTracking.jsx:354
+msgid "Budget in € (optional)"
+msgstr "Budget in € (optional)"
+
+#: src/pages/TimeTracking.jsx:353
+msgid "Budget in hours (optional)"
+msgstr "Budget in hours (optional)"
+
+#: src/pages/TimeTracking.jsx:480
+msgid "Budget used up"
+msgstr "Budget used up"
+
+#: src/components/BudgetStatus.jsx:17
+msgid "Budget: {used} of {total} used ({percent} %)"
+msgstr "Budget: {used} of {total} used ({percent} %)"
 
 #: src/components/dashboard/ByCustomer.jsx:24
 msgid "By customer · {monthName}"
@@ -301,7 +321,7 @@ msgstr "Check before you create it: this customer already has an invoice for thi
 msgid "Check email and password."
 msgstr "Check email and password."
 
-#: src/pages/TimeTracking.jsx:411
+#: src/pages/TimeTracking.jsx:445
 msgid "Check the dates."
 msgstr "Check the dates."
 
@@ -340,7 +360,7 @@ msgstr "Created invoices"
 
 #: src/pages/ReportList.jsx:112
 #: src/pages/Reports.jsx:150
-#: src/pages/TimeTracking.jsx:410
+#: src/pages/TimeTracking.jsx:444
 msgid "CSV could not be downloaded."
 msgstr "CSV could not be downloaded."
 
@@ -363,23 +383,23 @@ msgstr "Customer"
 msgid "Customer and project"
 msgstr "Customer and project"
 
-#: src/pages/TimeTracking.jsx:42
+#: src/pages/TimeTracking.jsx:44
 msgid "Customer could not be archived."
 msgstr "Customer could not be archived."
 
-#: src/pages/TimeTracking.jsx:261
+#: src/pages/TimeTracking.jsx:281
 msgid "Customer could not be created."
 msgstr "Customer could not be created."
 
-#: src/pages/TimeTracking.jsx:39
+#: src/pages/TimeTracking.jsx:41
 msgid "Customer could not be deleted."
 msgstr "Customer could not be deleted."
 
-#: src/pages/TimeTracking.jsx:43
+#: src/pages/TimeTracking.jsx:45
 msgid "Customer could not be restored."
 msgstr "Customer could not be restored."
 
-#: src/pages/TimeTracking.jsx:39
+#: src/pages/TimeTracking.jsx:41
 msgid "Customer could not be saved."
 msgstr "Customer could not be saved."
 
@@ -387,8 +407,8 @@ msgstr "Customer could not be saved."
 msgid "Customer: {customerName}"
 msgstr "Customer: {customerName}"
 
-#: src/pages/TimeTracking.jsx:466
-#: src/pages/TimeTracking.jsx:477
+#: src/pages/TimeTracking.jsx:505
+#: src/pages/TimeTracking.jsx:516
 msgid "Customers"
 msgstr "Customers"
 
@@ -433,7 +453,7 @@ msgstr "Default hourly rate for new projects (€)"
 msgid "Delete"
 msgstr "Delete"
 
-#: src/pages/TimeTracking.jsx:515
+#: src/pages/TimeTracking.jsx:554
 msgid "Delete {customerName} and all its projects and time entries?"
 msgstr "Delete {customerName} and all its projects and time entries?"
 
@@ -441,7 +461,7 @@ msgstr "Delete {customerName} and all its projects and time entries?"
 msgid "Delete {name}"
 msgstr "Delete {name}"
 
-#: src/pages/TimeTracking.jsx:543
+#: src/pages/TimeTracking.jsx:582
 msgid "Delete {projectName} and all its time entries?"
 msgstr "Delete {projectName} and all its time entries?"
 
@@ -516,11 +536,11 @@ msgstr "Each entry is rounded on its own in reports. The stored times never chan
 msgid "Edit {name}"
 msgstr "Edit {name}"
 
-#: src/pages/TimeTracking.jsx:245
+#: src/pages/TimeTracking.jsx:265
 msgid "Edit customer"
 msgstr "Edit customer"
 
-#: src/pages/TimeTracking.jsx:336
+#: src/pages/TimeTracking.jsx:366
 msgid "Edit project"
 msgstr "Edit project"
 
@@ -532,7 +552,7 @@ msgstr "Edit the entry from {start}"
 msgid "Email"
 msgstr "Email"
 
-#: src/pages/TimeTracking.jsx:232
+#: src/pages/TimeTracking.jsx:252
 msgid "Email (optional)"
 msgstr "Email (optional)"
 
@@ -555,6 +575,10 @@ msgstr "End must be after start."
 #: src/reportLanguage.js:8
 msgid "English"
 msgstr "English"
+
+#: src/pages/TimeTracking.jsx:358
+msgid "Enter a budget in hours or in €, not both."
+msgstr "Enter a budget in hours or in €, not both."
 
 #: src/pages/Settings.jsx:60
 msgid "Enter a pattern of up to {maxLength} characters, without a space at the start or end."
@@ -587,11 +611,11 @@ msgid "Entries"
 msgstr "Entries"
 
 #: src/pages/Entries.jsx:50
-#: src/pages/TimeTracking.jsx:189
+#: src/pages/TimeTracking.jsx:209
 msgid "Entries could not be loaded."
 msgstr "Entries could not be loaded."
 
-#: src/pages/TimeTracking.jsx:618
+#: src/pages/TimeTracking.jsx:658
 msgid "Entries for {entriesOf}"
 msgstr "Entries for {entriesOf}"
 
@@ -599,8 +623,8 @@ msgstr "Entries for {entriesOf}"
 msgid "Entries for {scope}, starting on these days."
 msgstr "Entries for {scope}, starting on these days."
 
-#: src/pages/TimeTracking.jsx:622
-#: src/pages/TimeTracking.jsx:649
+#: src/pages/TimeTracking.jsx:662
+#: src/pages/TimeTracking.jsx:689
 msgid "Export CSV"
 msgstr "Export CSV"
 
@@ -650,7 +674,7 @@ msgstr "Half hour (30 minutes)"
 msgid "Hour (60 minutes)"
 msgstr "Hour (60 minutes)"
 
-#: src/pages/TimeTracking.jsx:332
+#: src/pages/TimeTracking.jsx:352
 msgid "Hourly rate (€)"
 msgstr "Hourly rate (€)"
 
@@ -877,8 +901,8 @@ msgstr "Monthly report"
 msgid "Monthly reports"
 msgstr "Monthly reports"
 
-#: src/pages/TimeTracking.jsx:231
-#: src/pages/TimeTracking.jsx:331
+#: src/pages/TimeTracking.jsx:251
+#: src/pages/TimeTracking.jsx:351
 msgid "Name"
 msgstr "Name"
 
@@ -886,12 +910,16 @@ msgstr "Name"
 msgid "Name the rounding rule in reports"
 msgstr "Name the rounding rule in reports"
 
+#: src/components/BudgetStatus.jsx:19
+msgid "Nearly used up: {percent} % of the budget is used."
+msgstr "Nearly used up: {percent} % of the budget is used."
+
 #: src/components/invoices/InvoicePreview.jsx:86
 msgid "Net amount"
 msgstr "Net amount"
 
-#: src/pages/TimeTracking.jsx:467
-#: src/pages/TimeTracking.jsx:641
+#: src/pages/TimeTracking.jsx:506
+#: src/pages/TimeTracking.jsx:681
 msgid "New customer"
 msgstr "New customer"
 
@@ -899,8 +927,8 @@ msgstr "New customer"
 msgid "New invoice"
 msgstr "New invoice"
 
-#: src/pages/TimeTracking.jsx:451
-#: src/pages/TimeTracking.jsx:645
+#: src/pages/TimeTracking.jsx:490
+#: src/pages/TimeTracking.jsx:685
 msgid "New project"
 msgstr "New project"
 
@@ -1074,23 +1102,23 @@ msgstr "Previous month"
 msgid "Project"
 msgstr "Project"
 
-#: src/pages/TimeTracking.jsx:44
+#: src/pages/TimeTracking.jsx:46
 msgid "Project could not be archived."
 msgstr "Project could not be archived."
 
-#: src/pages/TimeTracking.jsx:347
+#: src/pages/TimeTracking.jsx:381
 msgid "Project could not be created."
 msgstr "Project could not be created."
 
-#: src/pages/TimeTracking.jsx:40
+#: src/pages/TimeTracking.jsx:42
 msgid "Project could not be deleted."
 msgstr "Project could not be deleted."
 
-#: src/pages/TimeTracking.jsx:45
+#: src/pages/TimeTracking.jsx:47
 msgid "Project could not be restored."
 msgstr "Project could not be restored."
 
-#: src/pages/TimeTracking.jsx:40
+#: src/pages/TimeTracking.jsx:42
 msgid "Project could not be saved."
 msgstr "Project could not be saved."
 
@@ -1100,12 +1128,12 @@ msgstr "Project: {projectName}"
 
 #: src/components/dashboard/BillingTable.jsx:52
 #: src/pages/Reports.jsx:329
-#: src/pages/TimeTracking.jsx:424
+#: src/pages/TimeTracking.jsx:459
 msgid "Projects"
 msgstr "Projects"
 
 #: src/pages/Entries.jsx:89
-#: src/pages/TimeTracking.jsx:168
+#: src/pages/TimeTracking.jsx:173
 msgid "Projects could not be loaded."
 msgstr "Projects could not be loaded."
 
@@ -1162,7 +1190,7 @@ msgstr "Report {reportCustomer} – {reportPeriod}"
 msgid "Report could not be loaded."
 msgstr "Report could not be loaded."
 
-#: src/pages/TimeTracking.jsx:235
+#: src/pages/TimeTracking.jsx:255
 msgid "Report language"
 msgstr "Report language"
 
@@ -1217,7 +1245,7 @@ msgstr "Round time entries"
 msgid "Rounded hours × hourly rate of each project"
 msgstr "Rounded hours × hourly rate of each project"
 
-#: src/pages/TimeTracking.jsx:233
+#: src/pages/TimeTracking.jsx:253
 msgid "Rounding"
 msgstr "Rounding"
 
@@ -1237,7 +1265,7 @@ msgstr "Rounding up to 0.5 hours"
 msgid "Rounding up to 1 hour"
 msgstr "Rounding up to 1 hour"
 
-#: src/pages/TimeTracking.jsx:526
+#: src/pages/TimeTracking.jsx:565
 msgid "Rounding: {customerRounding}"
 msgstr "Rounding: {customerRounding}"
 
@@ -1265,9 +1293,9 @@ msgstr "Same as the app"
 #: src/components/EditableRecord.jsx:24
 #: src/components/EntriesList.jsx:43
 #: src/pages/Settings.jsx:170
-#: src/pages/TimeTracking.jsx:642
-#: src/pages/TimeTracking.jsx:646
-#: src/pages/TimeTracking.jsx:653
+#: src/pages/TimeTracking.jsx:682
+#: src/pages/TimeTracking.jsx:686
+#: src/pages/TimeTracking.jsx:693
 msgid "Save"
 msgstr "Save"
 
@@ -1290,7 +1318,7 @@ msgstr "Select"
 
 #: src/pages/Invoices.jsx:208
 #: src/pages/Reports.jsx:210
-#: src/pages/TimeTracking.jsx:593
+#: src/pages/TimeTracking.jsx:633
 msgid "Select a customer"
 msgstr "Select a customer"
 
@@ -1349,11 +1377,11 @@ msgstr "Settings could not be saved."
 msgid "Settings saved."
 msgstr "Settings saved."
 
-#: src/pages/TimeTracking.jsx:574
+#: src/pages/TimeTracking.jsx:614
 msgid "Show all projects"
 msgstr "Show all projects"
 
-#: src/pages/TimeTracking.jsx:474
+#: src/pages/TimeTracking.jsx:513
 msgid "Show archived"
 msgstr "Show archived"
 
@@ -1386,7 +1414,7 @@ msgstr "Small business, no VAT (§19 UStG)"
 msgid "Small businesses charge no VAT."
 msgstr "Small businesses charge no VAT."
 
-#: src/pages/TimeTracking.jsx:234
+#: src/pages/TimeTracking.jsx:254
 #: src/settingsGroups.js:93
 msgid "Smallest billable unit"
 msgstr "Smallest billable unit"
@@ -1430,7 +1458,7 @@ msgstr "Stop <0>timer</0>"
 
 #: src/components/EntriesList.jsx:24
 #: src/components/ResumeButton.jsx:14
-#: src/pages/TimeTracking.jsx:38
+#: src/pages/TimeTracking.jsx:40
 msgid "Stop the running timer first."
 msgstr "Stop the running timer first."
 
@@ -1460,13 +1488,26 @@ msgstr "Task and description"
 msgid "Tax ID"
 msgstr "Tax ID"
 
-#: src/pages/TimeTracking.jsx:237
+#: src/pages/TimeTracking.jsx:257
 msgid "Tax ID (optional)"
 msgstr "Tax ID (optional)"
 
-#: src/pages/TimeTracking.jsx:525
+#: src/pages/TimeTracking.jsx:564
 msgid "Tax ID: {customerTaxId}"
 msgstr "Tax ID: {customerTaxId}"
+
+#: src/components/BudgetStatus.jsx:22
+msgid "The budget is exceeded by {excess}."
+msgstr "The budget is exceeded by {excess}."
+
+#: src/components/BudgetStatus.jsx:21
+msgid "The budget is fully used."
+msgstr "The budget is fully used."
+
+#: src/pages/TimeTracking.jsx:359
+#: src/pages/TimeTracking.jsx:360
+msgid "The budget must be greater than 0."
+msgstr "The budget must be greater than 0."
 
 #: src/settingsGroups.js:200
 msgid "The counter can only be raised, so a number is never used twice. If the pattern has a year, the counter starts again at 1 every year."
@@ -1611,7 +1652,7 @@ msgstr "Theme"
 msgid "There are no entries in this month."
 msgstr "There are no entries in this month."
 
-#: src/pages/TimeTracking.jsx:411
+#: src/pages/TimeTracking.jsx:445
 msgid "There are no entries in this period."
 msgstr "There are no entries in this period."
 
@@ -1633,11 +1674,11 @@ msgstr "These settings are used by invoices, which can be created in a later ver
 
 #: src/pages/ReportList.jsx:171
 #: src/pages/Reports.jsx:287
-#: src/pages/TimeTracking.jsx:588
+#: src/pages/TimeTracking.jsx:628
 msgid "This customer does not exist (any more)."
 msgstr "This customer does not exist (any more)."
 
-#: src/pages/TimeTracking.jsx:528
+#: src/pages/TimeTracking.jsx:567
 msgid "This customer is archived. Restore it to track time again."
 msgstr "This customer is archived. Restore it to track time again."
 
@@ -1650,7 +1691,7 @@ msgstr "This invoice cannot be created yet:"
 msgid "This month"
 msgstr "This month"
 
-#: src/pages/TimeTracking.jsx:572
+#: src/pages/TimeTracking.jsx:612
 msgid "This project does not exist (any more)."
 msgstr "This project does not exist (any more)."
 
@@ -1659,7 +1700,7 @@ msgstr "This project does not exist (any more)."
 msgid "This project is archived. Restore it first."
 msgstr "This project is archived. Restore it first."
 
-#: src/pages/TimeTracking.jsx:578
+#: src/pages/TimeTracking.jsx:618
 msgid "This project is archived. Restore it to track time again."
 msgstr "This project is archived. Restore it to track time again."
 
@@ -1692,11 +1733,11 @@ msgstr "Time entry could not be deleted."
 
 #: src/components/dashboard/TrackTimeCard.jsx:53
 #: src/components/EntriesList.jsx:22
-#: src/pages/TimeTracking.jsx:394
+#: src/pages/TimeTracking.jsx:428
 msgid "Time entry could not be saved."
 msgstr "Time entry could not be saved."
 
-#: src/pages/TimeTracking.jsx:585
+#: src/pages/TimeTracking.jsx:625
 #: src/routes.js:10
 msgid "Time tracking"
 msgstr "Time tracking"
@@ -1796,7 +1837,7 @@ msgid "upcoming"
 msgstr "upcoming"
 
 #: src/pages/Settings.jsx:65
-#: src/pages/TimeTracking.jsx:242
+#: src/pages/TimeTracking.jsx:262
 msgid "Use at most {maxLines} lines."
 msgstr "Use at most {maxLines} lines."
 

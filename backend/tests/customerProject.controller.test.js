@@ -290,14 +290,14 @@ describe('projectController', () => {
     Customer.getById.mockResolvedValue({ id: 1 });
     Project.create.mockResolvedValue({ id: 3 });
     const res = await call(projects.create, { body: { customerId: 1, name: 'Web' } });
-    expect(Project.create).toHaveBeenCalledWith(1, 'Web', 0);
+    expect(Project.create).toHaveBeenCalledWith(1, 'Web', 0, undefined);
     expect(res.status).toHaveBeenCalledWith(201);
   });
 
   test('update passes a missing rate on, so the stored one is kept', async () => {
     Project.update.mockResolvedValue({ id: 3 });
     await call(projects.update, { params: { id: '3' }, body: { name: 'Web' } });
-    expect(Project.update).toHaveBeenCalledWith('3', 'Web', undefined, expect.stringMatching(/^\d{4}-\d{2}-01$/));
+    expect(Project.update).toHaveBeenCalledWith('3', 'Web', undefined, expect.stringMatching(/^\d{4}-\d{2}-01$/), undefined);
   });
 
   test('update answers 404 for an unknown project', async () => {
@@ -332,8 +332,8 @@ describe('projectController: the month a changed rate applies from', () => {
     await update({});
     await update({ validFrom: null });
 
-    expect(Project.update).toHaveBeenNthCalledWith(1, '3', 'Web', 95, `${currentMonth()}-01`);
-    expect(Project.update).toHaveBeenNthCalledWith(2, '3', 'Web', 95, `${currentMonth()}-01`);
+    expect(Project.update).toHaveBeenNthCalledWith(1, '3', 'Web', 95, `${currentMonth()}-01`, undefined);
+    expect(Project.update).toHaveBeenNthCalledWith(2, '3', 'Web', 95, `${currentMonth()}-01`, undefined);
   });
 
   test.each([['2026-11', '2026-11-01'], ['2027-01', '2027-01-01'], ['2026-12', '2026-12-01']])(
@@ -341,7 +341,7 @@ describe('projectController: the month a changed rate applies from', () => {
     async (validFrom, month) => {
       const res = await update({ validFrom });
 
-      expect(Project.update).toHaveBeenCalledWith('3', 'Web', 95, month);
+      expect(Project.update).toHaveBeenCalledWith('3', 'Web', 95, month, undefined);
       expect(res.status).not.toHaveBeenCalled();
     }
   );
@@ -360,7 +360,7 @@ describe('projectController: the month a changed rate applies from', () => {
   test('a rename without a rate still passes the month on', async () => {
     await call(projects.update, { params: { id: '3' }, body: { name: 'Neu', validFrom: '2026-05' } });
 
-    expect(Project.update).toHaveBeenCalledWith('3', 'Neu', undefined, '2026-05-01');
+    expect(Project.update).toHaveBeenCalledWith('3', 'Neu', undefined, '2026-05-01', undefined);
   });
 
   test('the name and the rate are checked before the month', async () => {
@@ -576,5 +576,90 @@ describe('projectController.getRates', () => {
 
     expect(res.status).toHaveBeenCalledWith(500);
     console.error.mockRestore();
+  });
+});
+
+describe('projectController: the budget', () => {
+  const create = (body) => call(projects.create, { body: { customerId: 1, name: 'Web', ...body } });
+  const update = (body) => call(projects.update, { params: { id: '3' }, body: { name: 'Web', ...body } });
+
+  beforeEach(() => {
+    Customer.getById.mockResolvedValue({ id: 1 });
+    Project.create.mockResolvedValue({ id: 3 });
+    Project.update.mockResolvedValue({ id: 3 });
+  });
+
+  test('create passes hours or an amount on, the other side null', async () => {
+    await create({ budgetHours: 40 });
+    await create({ budgetAmount: '3000.50' });
+
+    expect(Project.create).toHaveBeenNthCalledWith(1, 1, 'Web', 0, { hours: 40, amount: null });
+    expect(Project.create).toHaveBeenNthCalledWith(2, 1, 'Web', 0, { hours: null, amount: 3000.5 });
+  });
+
+  test('update keeps the budget when the body names neither side', async () => {
+    await update({ hourlyRate: 80 });
+
+    expect(Project.update.mock.calls[0][4]).toBeUndefined();
+  });
+
+  test.each([
+    [{ budgetHours: null }, { hours: null, amount: null }],
+    [{ budgetHours: '' , budgetAmount: '' }, { hours: null, amount: null }],
+    [{ budgetAmount: 500 }, { hours: null, amount: 500 }],
+    [{ budgetHours: 12.25, budgetAmount: null }, { hours: 12.25, amount: null }],
+  ])('update with %j replaces the budget as a whole', async (body, budget) => {
+    await update(body);
+
+    expect(Project.update.mock.calls[0][4]).toEqual(budget);
+  });
+
+  test.each([
+    [{ budgetHours: 0 }, 'budgetHours'],
+    [{ budgetHours: -5 }, 'budgetHours'],
+    [{ budgetHours: 'abc' }, 'budgetHours'],
+    [{ budgetHours: '1e3' }, 'budgetHours'],
+    [{ budgetHours: 1.234 }, 'budgetHours'],
+    [{ budgetHours: 1000001 }, 'budgetHours'],
+    [{ budgetAmount: 0 }, 'budgetAmount'],
+    [{ budgetAmount: [5] }, 'budgetAmount'],
+    [{ budgetAmount: true }, 'budgetAmount'],
+  ])('answers 400 for %j', async (body, name) => {
+    for (const request of [create, update]) {
+      const res = await request(body);
+
+      expect(res.status).toHaveBeenCalledWith(400);
+      expect(res.json.mock.calls[0][0].error).toContain(name);
+    }
+    expect(Project.create).not.toHaveBeenCalled();
+    expect(Project.update).not.toHaveBeenCalled();
+  });
+
+  test('answers 400 when hours and an amount are both set', async () => {
+    const res = await update({ budgetHours: 10, budgetAmount: 100 });
+
+    expect(res.status).toHaveBeenCalledWith(400);
+    expect(res.json).toHaveBeenCalledWith({ error: 'Set either budgetHours or budgetAmount, not both' });
+  });
+});
+
+describe('projectController.getBudgetUse', () => {
+  test('answers 500 when the database fails', async () => {
+    jest.spyOn(console, 'error').mockImplementation(() => {});
+    Project.getByCustomerId.mockRejectedValue(new Error('db down'));
+
+    const res = await call(projects.getBudgetUse, { params: { customerId: '1' }, query: {} });
+
+    expect(res.status).toHaveBeenCalledWith(500);
+    console.error.mockRestore();
+  });
+
+  test('answers an empty list without loading entries when no project has a budget', async () => {
+    Project.getByCustomerId.mockResolvedValue([{ id: 1, budget_hours: null, budget_amount: null }]);
+
+    const res = await call(projects.getBudgetUse, { params: { customerId: '1' }, query: {} });
+
+    expect(res.json).toHaveBeenCalledWith([]);
+    expect(TimeEntry.getByCustomerId).not.toHaveBeenCalled();
   });
 });
