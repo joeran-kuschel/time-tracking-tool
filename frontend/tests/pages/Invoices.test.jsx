@@ -174,6 +174,39 @@ describe('Invoices', () => {
       expect(card.getByText('Gemäß § 19 UStG wird keine Umsatzsteuer berechnet.')).toBeInTheDocument()
     })
 
+    test.each([
+      [60, 'Monatsstunden je Projekt auf volle Stunden aufgerundet.'],
+      [30, 'Monatsstunden je Projekt auf halbe Stunden aufgerundet.'],
+    ])('names the billable unit of %i minutes in a sentence under the table', async (billableUnit, sentence) => {
+      api.previewInvoice.mockResolvedValue({ ...preview, billableUnit })
+      renderPage()
+      await selectCustomer('Muster GmbH')
+
+      const card = within(await previewCard())
+
+      expect(card.getByText(sentence)).toBeInTheDocument()
+    })
+
+    test('says nothing about a unit when the preview has none', async () => {
+      renderPage()
+      await selectCustomer('Muster GmbH')
+
+      const card = within(await previewCard())
+
+      expect(card.queryByText(/Monatsstunden je Projekt/)).not.toBeInTheDocument()
+    })
+
+    test('names the unit in English after a language switch', async () => {
+      api.previewInvoice.mockResolvedValue({ ...preview, billableUnit: 60 })
+      renderPage()
+      await selectCustomer('Muster GmbH')
+      await previewCard()
+
+      await switchLocale('en')
+
+      expect(await screen.findByText('Monthly hours of each project rounded up to full hours.')).toBeInTheDocument()
+    })
+
     test('announces the total in a status region that is always in the page, not only in the table', async () => {
       renderPage()
       const status = () => screen.getAllByRole('status').find((element) => element.classList.contains('sr-only'))
@@ -1007,6 +1040,16 @@ describe('Invoices', () => {
       await screen.findByRole('region', { name: locale === 'de' ? 'Rechnung für Muster GmbH' : 'Invoice for Muster GmbH' })
       await userEvent.click(screen.getByRole('button', { name: locale === 'de' ? 'Rechnung erstellen' : 'Create invoice' }))
       await userEvent.click(await screen.findByRole('button', { name: locale === 'de' ? 'Rechnung 2026-0004 löschen' : 'Delete invoice 2026-0004' }))
+
+      expect(await axe(container)).toHaveNoViolations()
+    })
+
+    test.each(['de', 'en'])('has no detectable accessibility violations with the sentence about the billable unit in %s', async (locale) => {
+      activateLocale(locale)
+      api.previewInvoice.mockResolvedValue({ ...preview, billableUnit: 30 })
+      const { container } = renderPage()
+      await userEvent.selectOptions(screen.getByLabelText(locale === 'de' ? 'Kunde' : 'Customer'), 'Muster GmbH')
+      await screen.findByText(locale === 'de' ? 'Monatsstunden je Projekt auf halbe Stunden aufgerundet.' : 'Monthly hours of each project rounded up to half hours.')
 
       expect(await axe(container)).toHaveNoViolations()
     })

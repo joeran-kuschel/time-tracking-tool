@@ -7,6 +7,7 @@ const Settings = require('../models/Settings');
 const Logo = require('../models/Logo');
 const { DEFAULT_LOCALE } = require('../i18n');
 const { roundingRuleOf, withBilledHours } = require('../utils/rounding');
+const { unitOfCustomer } = require('../utils/billableUnit');
 const { groupByTask } = require('../utils/tasks');
 const { isId, senderOf, parseInvoiceRequest, buildInvoice, missingDetails, invoiceFileName } = require('../utils/invoicing');
 const { counterScope, formatInvoiceNumber } = require('../utils/invoiceNumber');
@@ -64,7 +65,9 @@ async function prepare(req, res) {
   // The same hours as a report of the period: the customer's own rounding rule, else the global one
   // With grouped, the entries of one day and task are rounded as one (utils/tasks.js), like the grouped report
   const entries = withBilledHours(grouped ? groupByTask(stored, timeZone) : stored, roundingRuleOf(settings));
-  const built = buildInvoice(entries, { vatMode: settings.vatMode, vatRate: settings.vatRate });
+  // The hours of each project are rounded up to the customer's billable unit, else the global one (utils/billableUnit.js)
+  const unit = unitOfCustomer(customerRow, settings.billableUnitMinutes);
+  const built = buildInvoice(entries, { vatMode: settings.vatMode, vatRate: settings.vatRate, unit, timeZone });
   const sender = senderOf(settings);
   const customer = { name: customerRow.name, address: customerRow.address, taxId: customerRow.tax_id };
   return {
@@ -74,6 +77,7 @@ async function prepare(req, res) {
     customer,
     sender,
     settings,
+    unit,
     built,
     missing: missingDetails({ sender, customer, lineCount: built.lines.length }),
     // The customer's own report language, else the one of the request (the app's language), else the default
@@ -98,6 +102,7 @@ exports.preview = async (req, res) => {
       invoiceDate,
       language: data.language,
       number: formatInvoiceNumber(settings.invoiceNumberPattern, counter, date),
+      ...(data.unit > 0 && { billableUnit: data.unit }),
       lines: built.lines.map(lineJson),
       currency: CURRENCY,
       vatMode: settings.vatMode,
@@ -143,7 +148,7 @@ exports.create = async (req, res) => {
     const invoice = storedInvoice(data);
     const logo = await Logo.get();
     const row = await Invoice.create(invoice, (number) => generateInvoicePDF(
-      { ...invoice, number, sender: { ...invoice.sender, logo: logo?.data ?? null } },
+      { ...invoice, billableUnit: data.unit, number, sender: { ...invoice.sender, logo: logo?.data ?? null } },
       { locale: data.language }
     ));
     res.status(201).json(summaryJson(row));

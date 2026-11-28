@@ -70,6 +70,13 @@ is not moved then.
 - The hours are those of the report of the same period: whole minutes, with the customer's own rounding rule, else the global
   one ([Rounding](reports.md#rounding)). The amount of an entry is rate × minutes / 60 rounded to cents, and the line adds
   up its entries, so an invoice and a report for the same period show the same numbers (`reportAmounts` in `utils/amounts.js`).
+- **Billable unit:** with a unit ([Reports API](reports.md#billable-unit); the customer's own, else the global one) the hours of
+  each project are rounded up to it **for each calendar month of the period**, in the time zone of the request (`projectLines` in
+  `utils/invoicing.js`), so an invoice for a whole month equals the report of that month. A period over several months rounds
+  each month; a partial month rounds its partial sum. The line's hours are the sum of the months and its amount is those hours ×
+  the rate, rounded once, so printed hours × printed rate equal the printed amount. The preview has `billableUnit` (minutes) with
+  a unit, and the PDF names it in a sentence under the totals (`report.unit.*`). Nothing is stored for it: the stored lines are
+  the billed ones. Without a unit nothing changes.
 - **Net** is the sum of the lines. **VAT** is net × the rate of the settings / 100, rounded to cents (halves up); for a
   small business (`vatMode` `small_business`) it is 0 and gross equals net. **Gross** is net plus VAT.
 

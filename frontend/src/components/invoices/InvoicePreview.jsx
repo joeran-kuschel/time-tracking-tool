@@ -2,6 +2,7 @@ import { useId } from 'react'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { formatAmount, formatDuration, formatRate } from '../../format'
 import { formatInvoiceDay } from '../../invoices'
+import { billableUnitNote } from '../../rounding'
 import { languageName } from '../../reportLanguage'
 import { ui } from '../../ui'
 import ConfirmAction from '../ConfirmAction'
@@ -28,6 +29,8 @@ function InvoicePreview({ preview, customer, overlapping, confirming, creating, 
   const from = formatInvoiceDay(i18n, preview.from)
   const to = formatInvoiceDay(i18n, preview.to)
   const date = formatInvoiceDay(i18n, preview.invoiceDate)
+  // With a billable unit the hours of each project are rounded up to it; the invoice says so
+  const unitSentence = billableUnitNote(preview.billableUnit)
 
   return (
     <section aria-labelledby={headingId} className={`${ui.card} flex flex-col gap-5`}>
@@ -95,6 +98,7 @@ function InvoicePreview({ preview, customer, overlapping, confirming, creating, 
               </tr>
             </tfoot>
           </table>
+          {unitSentence && <p className="mt-2 text-sm text-muted">{i18n._(unitSentence)}</p>}
           {smallBusiness && <p className="mt-2 text-sm text-muted"><Trans>No VAT is charged under section 19 of the German VAT Act (UStG).</Trans></p>}
         </div>
       )}

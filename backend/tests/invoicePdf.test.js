@@ -134,6 +134,54 @@ describe('generateInvoicePDF', () => {
     expect(german.texts).toEqual(expect.arrayContaining(['Gesamtbetrag', 'Gemäß § 19 UStG wird keine Umsatzsteuer berechnet.']));
   });
 
+  test.each([
+    [60, 'en', 'Monthly hours of each project rounded up to full hours.'],
+    [30, 'en', 'Monthly hours of each project rounded up to half hours.'],
+    [60, 'de', 'Monatsstunden je Projekt auf volle Stunden aufgerundet.'],
+    [30, 'de', 'Monatsstunden je Projekt auf halbe Stunden aufgerundet.'],
+  ])('a unit of %i names it in a sentence under the totals (%s)', async (billableUnit, locale, sentence) => {
+    const { doc, texts } = await run({ billableUnit }, locale);
+
+    const note = doc.calls.find((c) => c.value === sentence);
+    expect(note).toBeDefined();
+    expect(texts.indexOf(sentence)).toBeGreaterThan(texts.findIndex((value) => /1,359\.58|1\.359,58/.test(value)));
+    expect(note.x).toBe(50);
+    expect(note.font).toBe('Plex');
+  });
+
+  test.each([[undefined], [0], [null], [45]])('says nothing about a unit for %s', async (billableUnit) => {
+    const { texts } = await run({ billableUnit });
+
+    expect(texts.some((value) => /Monthly hours|Monatsstunden/.test(value))).toBe(false);
+  });
+
+  test('the sentence comes before the bank details, which stay last', async () => {
+    const { texts } = await run({ billableUnit: 60 });
+
+    expect(texts.slice(-4)).toEqual(['Monthly hours of each project rounded up to full hours.', 'Bank details', 'DE89 3704 0044 0532 0130 00', 'BIC COBADEFFXXX']);
+  });
+
+  test('the sentence and the VAT note of a small business both stand under the total', async () => {
+    const { texts } = await run({ billableUnit: 30, vatMode: 'small_business', vatCents: 0, grossCents: 114250 });
+
+    expect(texts).toEqual(expect.arrayContaining(['No VAT is charged under section 19 of the German VAT Act (UStG).', 'Monthly hours of each project rounded up to half hours.']));
+  });
+
+  test('without lines the sentence still follows the totals', async () => {
+    const { texts } = await run({ billableUnit: 60, lines: [], netCents: 0, vatCents: 0, grossCents: 0 });
+
+    expect(texts).toContain('Monthly hours of each project rounded up to full hours.');
+  });
+
+  test('the sentence never runs below the bottom margin, however many lines the invoice has (the totals reserve room for it)', async () => {
+    for (let count = 40; count < 70; count += 1) {
+      const lines = Array.from({ length: count }, (_, index) => ({ name: `Projekt ${index + 1}`, minutes: 60, rateCents: 8000, cents: 8000 }));
+      const { doc } = await run({ lines, billableUnit: 60 });
+      const note = doc.calls.find((c) => c.value.startsWith('Monthly hours'));
+      expect(note.y).toBeLessThanOrEqual(842 - 50);
+    }
+  });
+
   test('the bank details come last, one line each; without them there is no heading', async () => {
     const withBank = await run();
     const without = await run({ sender: { ...invoice().sender, bankDetails: null } });

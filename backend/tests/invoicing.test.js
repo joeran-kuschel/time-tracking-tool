@@ -178,6 +178,162 @@ describe('buildInvoice', () => {
   });
 });
 
+describe('buildInvoice with a billable unit', () => {
+  const at = (iso, minutes) => ({ start_time: iso, end_time: new Date(Date.parse(iso) + minutes * 60000).toISOString() });
+  const entry = (project, projectId, minutes, rate, extra = {}) => ({
+    project_id: projectId, project_name: project, hourly_rate: rate, ...at('2026-02-02T08:00:00Z', minutes), ...extra,
+  });
+  const options = (unit, extra = {}) => ({ vatMode: 'regular', vatRate: 19, unit, ...extra });
+  const minutesOf = (result) => result.lines.map((line) => [line.name, line.minutes, line.cents]);
+
+  test('without a unit (0 or none) the lines are the sums of the entries, as before', () => {
+    const entries = [entry('Website', 1, 40, '80.00'), entry('Website', 1, 30, '80.00', at('2026-02-03T08:00:00Z', 30))];
+
+    expect(buildInvoice(entries, options(0))).toEqual(buildInvoice(entries, { vatMode: 'regular', vatRate: 19 }));
+    expect(minutesOf(buildInvoice(entries, options(0)))).toEqual([['Website', 70, 9333]]);
+  });
+
+  test.each([
+    [60, 60, 60], [60, 61, 120], [60, 59, 60], [60, 1, 60], [30, 30, 30], [30, 31, 60], [30, 90, 90], [30, 91, 120],
+  ])('with a unit of %i, %i minutes are billed as %i', (unit, minutes, billed) => {
+    expect(buildInvoice([entry('Website', 1, minutes, '60.00')], options(unit)).lines[0]).toMatchObject({ minutes: billed, cents: billed * 100 });
+  });
+
+  test('adds up the entries of the project in the month before it rounds: 40 + 30 minutes are 2 hours, not 1 + 1', () => {
+    const entries = [entry('Website', 1, 40, '90.00'), entry('Website', 1, 30, '90.00', at('2026-02-04T08:00:00Z', 30))];
+
+    expect(minutesOf(buildInvoice(entries, options(60)))).toEqual([['Website', 120, 18000]]);
+  });
+
+  test('rounds each project on its own, with its own rate, and keeps the order by name', () => {
+    const result = buildInvoice([entry('Website', 1, 70, '90.00'), entry('Beratung', 2, 10, '50.00')], options(60));
+
+    expect(minutesOf(result)).toEqual([['Beratung', 60, 5000], ['Website', 120, 18000]]);
+    expect(result.netCents).toBe(23000);
+    expect(result.vatCents).toBe(4370);
+    expect(result.grossCents).toBe(27370);
+  });
+
+  test('net is the sum of the lines, VAT is taken from it and gross is both; a small business has no VAT', () => {
+    const entries = [entry('A', 1, 10, '33.33'), entry('B', 2, 10, '41.67')];
+
+    const regular = buildInvoice(entries, options(30));
+    const small = buildInvoice(entries, options(30, { vatMode: 'small_business' }));
+
+    expect(regular.netCents).toBe(regular.lines.reduce((sum, line) => sum + line.cents, 0));
+    expect(regular.vatCents).toBe(vatCentsOf(regular.netCents, { vatMode: 'regular', vatRate: 19 }));
+    expect(regular.grossCents).toBe(regular.netCents + regular.vatCents);
+    expect([small.vatCents, small.grossCents]).toEqual([0, small.netCents]);
+  });
+
+  test('a project with no counted time (a running timer only) has no line, with a unit too', () => {
+    const result = buildInvoice([entry('Website', 1, 10, '80.00'), entry('Laufend', 2, 0, '80.00', { end_time: null })], options(60));
+
+    expect(result.lines.map((line) => line.name)).toEqual(['Website']);
+  });
+
+  test('a running timer next to finished time does not add to the project', () => {
+    const result = buildInvoice([entry('Website', 1, 60, '80.00'), entry('Website', 1, 0, '80.00', { start_time: '2026-02-05T08:00:00Z', end_time: null })], options(60));
+
+    expect(minutesOf(result)).toEqual([['Website', 60, 8000]]);
+  });
+
+  test('a project of 0 minutes (end before start) is left out', () => {
+    const result = buildInvoice([entry('Website', 1, -10, '80.00')], options(60));
+
+    expect(result.lines).toEqual([]);
+    expect(result.grossCents).toBe(0);
+  });
+
+  test('without entries there are no lines and the totals are 0', () => {
+    expect(buildInvoice([], options(60))).toEqual({ lines: [], netCents: 0, vatCents: 0, grossCents: 0 });
+  });
+
+  test('a rate of 0 gives a line with hours and an amount of 0', () => {
+    expect(minutesOf(buildInvoice([entry('Intern', 1, 10, '0.00')], options(60)))).toEqual([['Intern', 60, 0]]);
+  });
+
+  test('the rounded hours of an entry (billed_hours) come first, then the unit: 15 minutes at a unit of 30 are 30', () => {
+    const result = buildInvoice([entry('Website', 1, 20, '80.00', { billed_hours: '0.25' })], options(30));
+
+    expect(minutesOf(result)).toEqual([['Website', 30, 4000]]);
+  });
+
+  test('projects with the same name but other ids stay two lines, each rounded on its own', () => {
+    const result = buildInvoice([entry('Website', 2, 10, '80.00'), entry('Website', 1, 10, '90.00')], options(60));
+
+    expect(result.lines.map((line) => [line.projectId, line.minutes, line.cents])).toEqual([[1, 60, 9000], [2, 60, 8000]]);
+  });
+
+  test('a partial month is rounded as it is: one entry in the middle of the month', () => {
+    const result = buildInvoice([entry('Website', 1, 5, '60.00', at('2026-02-17T08:00:00Z', 5))], options(30, { timeZone: 'Europe/Berlin' }));
+
+    expect(minutesOf(result)).toEqual([['Website', 30, 3000]]);
+  });
+
+  describe('across months', () => {
+    const february = (minutes) => entry('Website', 1, minutes, '60.00', at('2026-02-27T08:00:00Z', minutes));
+    const march = (minutes) => entry('Website', 1, minutes, '60.00', at('2026-03-02T08:00:00Z', minutes));
+
+    test('the hours of two months are rounded each and added: 10 + 10 minutes at a unit of 60 are 2 hours', () => {
+      expect(minutesOf(buildInvoice([february(10), march(10)], options(60)))).toEqual([['Website', 120, 12000]]);
+    });
+
+    test('the same two entries in one month are 1 hour', () => {
+      const early = entry('Website', 1, 10, '60.00', at('2026-02-02T08:00:00Z', 10));
+
+      expect(minutesOf(buildInvoice([early, february(10)], options(60)))).toEqual([['Website', 60, 6000]]);
+    });
+
+    test('the order of the entries does not matter', () => {
+      expect(buildInvoice([march(10), february(10)], options(60))).toEqual(buildInvoice([february(10), march(10)], options(60)));
+    });
+
+    test('a project that is only in one month is billed for that month, next to one in both months', () => {
+      const result = buildInvoice([february(10), march(10), entry('Beratung', 2, 10, '50.00', at('2026-03-03T08:00:00Z', 10))], options(60));
+
+      expect(minutesOf(result)).toEqual([['Beratung', 60, 5000], ['Website', 120, 12000]]);
+    });
+
+    test('the months follow the time zone: 23:30 and 00:30 Berlin time on 31 October / 1 November are two months in Berlin, one in UTC', () => {
+      // CET (UTC+1) from 25 October: 22:30Z is 23:30 on 31 October, 23:30Z is 00:30 on 1 November
+      const entries = [entry('Website', 1, 10, '60.00', at('2026-10-31T22:30:00Z', 10)), entry('Website', 1, 10, '60.00', at('2026-10-31T23:30:00Z', 10))];
+
+      expect(minutesOf(buildInvoice(entries, options(60, { timeZone: 'Europe/Berlin' })))).toEqual([['Website', 120, 12000]]);
+      expect(minutesOf(buildInvoice(entries, options(60, { timeZone: 'UTC' })))).toEqual([['Website', 60, 6000]]);
+      expect(minutesOf(buildInvoice(entries, options(60)))).toEqual([['Website', 60, 6000]]);
+    });
+
+    test('the first minute of a month in the time zone belongs to that month: 23:00Z on 31 January is February in Berlin', () => {
+      const entries = [entry('Website', 1, 10, '60.00', at('2026-01-31T22:59:00Z', 1)), entry('Website', 1, 10, '60.00', at('2026-01-31T23:00:00Z', 10))];
+
+      expect(minutesOf(buildInvoice(entries, options(60, { timeZone: 'Europe/Berlin' })))[0][1]).toBe(120);
+      expect(minutesOf(buildInvoice(entries, options(60, { timeZone: 'UTC' })))[0][1]).toBe(60);
+    });
+
+    test('a west time zone moves the limit the other way: 03:00Z on 1 March is still February in Los Angeles', () => {
+      const entries = [entry('Website', 1, 10, '60.00', at('2026-03-01T03:00:00Z', 10)), entry('Website', 1, 10, '60.00', at('2026-03-01T09:00:00Z', 10))];
+
+      expect(minutesOf(buildInvoice(entries, options(60, { timeZone: 'America/Los_Angeles' })))[0][1]).toBe(120);
+      expect(minutesOf(buildInvoice(entries, options(60, { timeZone: 'UTC' })))[0][1]).toBe(60);
+    });
+
+    test('the amount is rounded once from the billed minutes, not per month: 2 x 30 minutes at 33,33 are 33,33, not 2 x 16,67', () => {
+      const entries = [entry('Website', 1, 10, '33.33', at('2026-02-27T08:00:00Z', 10)), entry('Website', 1, 10, '33.33', at('2026-03-02T08:00:00Z', 10))];
+
+      // 60 billed minutes x 3333 cents / 60 = 3333; the sum of the two months rounded one by one would be 1667 + 1667 = 3334
+      expect(minutesOf(buildInvoice(entries, options(30)))).toEqual([['Website', 60, 3333]]);
+    });
+
+    test('the printed hours times the printed rate equal the printed amount to the cent', () => {
+      const [line] = buildInvoice([entry('Website', 1, 10, '33.33')], options(30)).lines;
+
+      expect(line.cents).toBe(Math.round((line.minutes * line.rateCents) / 60));
+      expect(line.cents).toBe(1667);
+    });
+  });
+});
+
 describe('missingDetails', () => {
   const sender = { name: 'Jana', address: 'Weg 1', taxId: 'DE1' };
   const customer = { address: 'Straße 2' };

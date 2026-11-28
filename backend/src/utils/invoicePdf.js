@@ -3,6 +3,7 @@ const { i18n } = require('@lingui/core');
 const { activateLocale } = require('../i18n');
 const { formatDuration } = require('./hours');
 const { formatMoney } = require('./amounts');
+const { unitNote } = require('./billableUnit');
 const { FONTS, registerFonts, drawSender, drawCells, rowHeight, line, pageBottom, TABLE_LEFT, TABLE_RIGHT } = require('./pdfGenerator');
 
 // The invoice as a PDF on A4, built with the report's fonts and sender block (utils/pdfGenerator.js). All texts are
@@ -104,6 +105,20 @@ function drawTotals(doc, { netCents, vatCents, grossCents, vatMode, vatRate }, y
   return top + 3 * LINE_HEIGHT + 8;
 }
 
+// The sentence that names the billable unit under the totals; nothing without a unit. Returns the y below it.
+function drawUnitNote(doc, unit, y) {
+  const note = unitNote(unit);
+  if (!note) return y;
+  let top = y;
+  if (top + LINE_HEIGHT > pageBottom(doc)) {
+    doc.addPage();
+    top = doc.page.margins.top;
+  }
+  doc.fontSize(9).font(FONTS.regular.name);
+  doc.text(note, TABLE_LEFT, top, { width: TABLE_RIGHT - TABLE_LEFT });
+  return doc.y + 8;
+}
+
 // Your bank details at the bottom; nothing when there are none
 function drawBankDetails(doc, bankDetails, y) {
   if (!bankDetails) return;
@@ -120,7 +135,7 @@ function drawBankDetails(doc, bankDetails, y) {
 
 // invoice: { number, invoiceDate, periodFrom, periodTo ('YYYY-MM-DD'), customer { name, address, taxId }, sender { name, address,
 // email, taxId, bankDetails, logo (an image Buffer) }, vatMode, vatRate, lines [{ name, minutes, rateCents, cents }], netCents,
-// vatCents, grossCents }. locale: 'de' or 'en'. Resolves to the PDF as a Buffer.
+// vatCents, grossCents, billableUnit (minutes, 0 or missing for none: a sentence names it) }. locale: 'de' or 'en'. Resolves to the PDF as a Buffer.
 function generateInvoicePDF(invoice, { locale }) {
   return new Promise((resolve, reject) => {
     try {
@@ -144,6 +159,7 @@ function generateInvoicePDF(invoice, { locale }) {
         }, y);
       }
       y = drawTotals(doc, invoice, y);
+      y = drawUnitNote(doc, invoice.billableUnit, y);
       drawBankDetails(doc, invoice.sender.bankDetails, y);
 
       doc.end();

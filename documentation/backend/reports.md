@@ -67,7 +67,7 @@ is billed, never the stored entries.
 - **CSV:** after the entries, one row per rounded project with the adjustment hours (and the amount), so the Hours and Amount
   columns add up to the billed total.
 - **Report list:** `reportsOf` counts the minutes like the report (`unitOfEntry`, `roundUpToUnit`), so the list and the report
-  agree. The Dashboard, the month summary and invoices do not use the unit yet.
+  agree. Invoices use it too ([Invoices API](invoices.md)); the Dashboard and the month summary do not yet.
 
 ## Rounding
 
