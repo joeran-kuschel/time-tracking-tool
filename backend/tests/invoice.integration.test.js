@@ -6,12 +6,17 @@ jest.mock('../src/config/database', () => ({
   connect: (...args) => mockPool.connect(...args),
 }));
 
+// The real PDF generator, wrapped so that a test can see what it is given
+jest.mock('../src/utils/invoicePdf', () => ({ generateInvoicePDF: jest.fn(jest.requireActual('../src/utils/invoicePdf').generateInvoicePDF) }));
+
 const Customer = require('../src/models/Customer');
 const Project = require('../src/models/Project');
 const TimeEntry = require('../src/models/TimeEntry');
 const Settings = require('../src/models/Settings');
 const Invoice = require('../src/models/Invoice');
 const controller = require('../src/controllers/invoiceController');
+const reportController = require('../src/controllers/reportController');
+const { generateInvoicePDF } = require('../src/utils/invoicePdf');
 const { reportAmounts } = require('../src/utils/amounts');
 const { withBilledHours, roundingRuleOf } = require('../src/utils/rounding');
 
@@ -297,5 +302,149 @@ describe('groupByTask: days in the time zone, running timers and the stored invo
     // 15 minutes of the task rounded as one = 15 minutes at 80.00 per hour
     expect(stored).toEqual([{ minutes: 15, amount_cents: 2000 }]);
     expect(made.net).toBe(shown.net);
+  });
+});
+
+describe('the billable unit (#91): an invoice for a whole month equals the report', () => {
+  const setGlobal = (minutes) => mockPool.query('INSERT INTO settings (id, billable_unit_minutes) VALUES (1, $1) ON CONFLICT (id) DO UPDATE SET billable_unit_minutes = $1', [minutes]);
+  const setOwn = (minutes) => mockPool.query('UPDATE customers SET billable_unit_minutes = $1 WHERE id = $2', [minutes, customer.id]);
+  const monthReport = async (month = 2, query = {}) => (await call(reportController.getMonthlyReport, {
+    params: { customerId: String(customer.id) }, query: { month: String(month), year: '2026', tz: 'Europe/Berlin', amounts: '1', ...query },
+  })).json.mock.calls[0][0];
+  // Website 40 + 30 minutes at 80,00, Beratung 10 minutes at 95,00
+  beforeEach(async () => {
+    await TimeEntry.create(website.id, '2026-02-02T08:00:00Z', '2026-02-02T08:40:00Z');
+    await TimeEntry.create(advice.id, '2026-02-03T08:00:00Z', '2026-02-03T08:10:00Z');
+    await TimeEntry.create(website.id, '2026-02-04T08:00:00Z', '2026-02-04T08:30:00Z');
+  });
+
+  // The report names a project by the same hours and amounts as the invoice line
+  const expectSameAsReport = (body, report) => {
+    expect(body.lines.map((line) => [line.name, line.hours, line.amount]).sort())
+      .toEqual(report.projects.map((project) => [project.name, project.hours, project.amount]).sort());
+    expect(body.net).toBe(report.totalAmount);
+  };
+
+  test.each([
+    ['the global unit of 60', { global: 60, own: null }, 60, [['Beratung', '1.00', '95.00'], ['Website', '2.00', '160.00']]],
+    ['the own unit of 30 against a global 60', { global: 60, own: 30 }, 30, [['Beratung', '0.50', '47.50'], ['Website', '1.50', '120.00']]],
+    ['the own unit of 60 without a global unit', { global: 0, own: 60 }, 60, [['Beratung', '1.00', '95.00'], ['Website', '2.00', '160.00']]],
+  ])('with %s the preview has the hours and amounts of the report and names the unit', async (_name, { global, own }, unit, rows) => {
+    await setGlobal(global);
+    await setOwn(own);
+
+    const body = (await preview()).json.mock.calls[0][0];
+
+    expect(body.billableUnit).toBe(unit);
+    expect(body.lines.map((line) => [line.name, line.hours, line.amount])).toEqual(rows);
+    expectSameAsReport(body, await monthReport());
+  });
+
+  test('an own unit of 0 bills exactly although the global unit is 60, and the preview has no billableUnit', async () => {
+    await setGlobal(60);
+    await setOwn(0);
+
+    const body = (await preview()).json.mock.calls[0][0];
+
+    expect(body).not.toHaveProperty('billableUnit');
+    expect(body.lines.map((line) => [line.name, line.minutes, line.amount])).toEqual([['Beratung', 10, '15.83'], ['Website', 70, '93.33']]);
+    expectSameAsReport(body, await monthReport());
+  });
+
+  test('a customer without an own unit (null) follows the global one', async () => {
+    await setGlobal(30);
+    await setOwn(null);
+
+    expect((await preview()).json.mock.calls[0][0]).toMatchObject({ billableUnit: 30 });
+  });
+
+  test('without any unit the preview is as before and has no billableUnit', async () => {
+    const body = (await preview()).json.mock.calls[0][0];
+
+    expect(body).not.toHaveProperty('billableUnit');
+    expect(body.lines.map((line) => line.minutes)).toEqual([10, 70]);
+  });
+
+  test('the net, VAT and gross add up from the rounded lines', async () => {
+    await setGlobal(60);
+
+    const body = (await preview()).json.mock.calls[0][0];
+
+    expect(body).toMatchObject({ net: '255.00', vat: '48.45', gross: '303.45' });
+  });
+
+  test('several months: the hours of each month are rounded on their own, like two reports', async () => {
+    await setGlobal(60);
+    await TimeEntry.create(website.id, '2026-03-02T08:00:00Z', '2026-03-02T08:10:00Z');
+
+    const body = (await preview({ to: '2026-03-31' })).json.mock.calls[0][0];
+
+    const february = await monthReport(2);
+    const march = await monthReport(3);
+    const web = body.lines.find((line) => line.name === 'Website');
+    expect(web.minutes).toBe(120 + 60);
+    expect(Number(web.hours)).toBe(Number(february.projects.find((p) => p.name === 'Website').hours) + Number(march.projects[0].hours));
+    expect(Number(web.amount)).toBeCloseTo(Number(february.projects.find((p) => p.name === 'Website').amount) + Number(march.projects[0].amount), 2);
+    expect(body.billableUnit).toBe(60);
+  });
+
+  test('the month limit follows the time zone: 23:30 on 28 February in Berlin and 00:30 on 1 March are two months', async () => {
+    await setGlobal(60);
+    await TimeEntry.create(advice.id, '2026-03-01T00:15:00Z', '2026-03-01T00:25:00Z');
+
+    // 00:15Z is 01:15 on 1 March in Berlin. In Los Angeles it is 16:15 on 28 February, where the second entry joins February.
+    const berlin = (await preview({ to: '2026-03-31' })).json.mock.calls[0][0];
+    const losAngeles = (await preview({ to: '2026-03-31', tz: 'America/Los_Angeles', from: '2026-02-01' })).json.mock.calls[0][0];
+
+    expect(berlin.lines.find((line) => line.name === 'Beratung').minutes).toBe(120);
+    expect(losAngeles.lines.find((line) => line.name === 'Beratung').minutes).toBe(60);
+  });
+
+  test('with groupByTask the unit applies to the grouped entries, like the grouped report', async () => {
+    await setGlobal(60);
+    await Settings.update({ roundingMinutes: 15, roundingDirection: 'up' });
+    await TimeEntry.create(website.id, '2026-02-10T09:00:00Z', '2026-02-10T09:05:00Z', 'a', 'Fix login');
+    await TimeEntry.create(website.id, '2026-02-10T10:00:00Z', '2026-02-10T10:05:00Z', 'b', 'fix login');
+
+    const body = (await preview({ groupByTask: true })).json.mock.calls[0][0];
+
+    expectSameAsReport(body, await monthReport(2, { group: 'task' }));
+    expect(body.lines.find((line) => line.name === 'Website').minutes).toBe(120);
+  });
+
+  test('a running timer in a project of its own does not give it a line', async () => {
+    await setGlobal(60);
+    const idle = await Project.create(customer.id, 'Laufend', '10.00');
+    await TimeEntry.create(idle.id, '2026-02-12T08:00:00Z', null);
+
+    expect((await preview()).json.mock.calls[0][0].lines.map((line) => line.name)).toEqual(['Beratung', 'Website']);
+  });
+
+  test('creating stores the billed lines of the preview, and the PDF is made with the unit', async () => {
+    await setGlobal(60);
+    const shown = (await preview()).json.mock.calls[0][0];
+    // pg-mem cannot store the bytes of some PDFs in a bytea column (Postgres can), so the stored PDF is a stand-in here
+    // and the real one is checked as it is made
+    let made;
+    generateInvoicePDF.mockImplementationOnce(async (invoice, options) => {
+      made = { invoice, pdf: await jest.requireActual('../src/utils/invoicePdf').generateInvoicePDF(invoice, options) };
+      return Buffer.from('%PDF-stand-in');
+    });
+
+    const row = (await create()).json.mock.calls[0][0];
+
+    const stored = (await mockPool.query('SELECT description, minutes, amount_cents FROM invoice_lines WHERE invoice_id = $1 ORDER BY description', [row.id])).rows;
+    expect(stored).toEqual([{ description: 'Beratung', minutes: 60, amount_cents: 9500 }, { description: 'Website', minutes: 120, amount_cents: 16000 }]);
+    expect([row.net, row.vat, row.gross]).toEqual([shown.net, shown.vat, shown.gross]);
+    expect(made.invoice.billableUnit).toBe(60);
+    expect(made.pdf.subarray(0, 5).toString()).toBe('%PDF-');
+  });
+
+  test('without a unit the PDF is made without one', async () => {
+    generateInvoicePDF.mockClear();
+
+    await create();
+
+    expect(generateInvoicePDF.mock.calls[0][0].billableUnit).toBe(0);
   });
 });

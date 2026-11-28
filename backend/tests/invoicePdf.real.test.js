@@ -105,3 +105,28 @@ describe('the longest values the database allows', () => {
     expect(pdf.subarray(0, 5).toString()).toBe('%PDF-');
   });
 });
+
+describe('the sentence about the billable unit, with the actual pdfkit', () => {
+  const lines = (count) => Array.from({ length: count }, (_, index) => ({ name: `Projekt ${index + 1}`, minutes: 60, rateCents: 8000, cents: 8000 }));
+
+  test('adds a sentence under the totals: the PDF grows, and stays one valid document on one page; no unit changes nothing', async () => {
+    const without = await generateInvoicePDF(invoice(), { locale: 'de' });
+    const withUnit = await generateInvoicePDF(invoice({ billableUnit: 60 }), { locale: 'de' });
+    const zero = await generateInvoicePDF(invoice({ billableUnit: 0 }), { locale: 'de' });
+
+    expect(withUnit.subarray(0, 5).toString()).toBe('%PDF-');
+    expect(withUnit.length).toBeGreaterThan(without.length);
+    expect(pages(withUnit)).toBe(1);
+    expect(pdfText(zero).length).toBe(pdfText(without).length);
+  });
+
+  test('a small business with many lines: the sentence never makes a page of its own that the totals do not reach', async () => {
+    for (const count of [45]) {
+      const small = { vatMode: 'small_business', vatCents: 0, lines: lines(count), netCents: count * 8000, grossCents: count * 8000 };
+      const plain = pages(await generateInvoicePDF(invoice(small), { locale: 'en' }));
+      const withUnit = pages(await generateInvoicePDF(invoice({ ...small, billableUnit: 30 }), { locale: 'en' }));
+
+      expect(withUnit - plain).toBeLessThanOrEqual(1);
+    }
+  });
+});

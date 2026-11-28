@@ -55,7 +55,7 @@ msgstr "{customerName}: {status}"
 msgid "{days} working days, {perDay} per day"
 msgstr "{days} Arbeitstage, {perDay} pro Tag"
 
-#: src/components/invoices/InvoicePreview.jsx:37
+#: src/components/invoices/InvoicePreview.jsx:40
 msgid "{from} to {to}, dated {date}"
 msgstr "{from} bis {to}, datiert {date}"
 
@@ -174,7 +174,7 @@ msgid "All reports"
 msgstr "Alle Berichte"
 
 #: src/components/dashboard/BillingTable.jsx:53
-#: src/components/invoices/InvoicePreview.jsx:66
+#: src/components/invoices/InvoicePreview.jsx:69
 #: src/pages/Reports.jsx:354
 msgid "Amount"
 msgstr "Betrag"
@@ -277,7 +277,7 @@ msgstr "Abbrechen"
 msgid "Chart view"
 msgstr "Ansicht des Diagramms"
 
-#: src/components/invoices/InvoicePreview.jsx:46
+#: src/components/invoices/InvoicePreview.jsx:49
 msgid "Check before you create it: this customer already has an invoice for this period."
 msgstr "Bitte prüfen, bevor du sie erstellst: Für diesen Kunden gibt es schon eine Rechnung für diesen Zeitraum."
 
@@ -305,12 +305,12 @@ msgstr "Wähle bei \"Zeiteinträge runden\" eine Stufe, um die Richtung festzule
 msgid "Clear selection"
 msgstr "Auswahl aufheben"
 
-#: src/components/invoices/InvoicePreview.jsx:105
-#: src/components/invoices/InvoicePreview.jsx:120
+#: src/components/invoices/InvoicePreview.jsx:109
+#: src/components/invoices/InvoicePreview.jsx:124
 msgid "Create invoice"
 msgstr "Rechnung erstellen"
 
-#: src/components/invoices/InvoicePreview.jsx:104
+#: src/components/invoices/InvoicePreview.jsx:108
 msgid "Create invoice {number} for {customerName} over {total}? The number is used up and the invoice cannot be changed."
 msgstr "Rechnung {number} für {customerName} über {total} erstellen? Die Nummer ist dann vergeben und die Rechnung lässt sich nicht mehr ändern."
 
@@ -617,7 +617,7 @@ msgstr "Stundensatz (€)"
 #: src/components/dashboard/HoursChart.jsx:186
 #: src/components/EntriesList.jsx:116
 #: src/components/EntryResults.jsx:49
-#: src/components/invoices/InvoicePreview.jsx:64
+#: src/components/invoices/InvoicePreview.jsx:67
 #: src/pages/ReportList.jsx:109
 #: src/pages/Reports.jsx:353
 msgid "Hours"
@@ -695,7 +695,7 @@ msgstr "Stunden diesen Monat"
 msgid "in Time tracking"
 msgstr "in Zeiterfassung"
 
-#: src/components/invoices/InvoicePreview.jsx:52
+#: src/components/invoices/InvoicePreview.jsx:55
 msgid "Invoice {existing} covers {existingFrom} to {existingTo}."
 msgstr "Rechnung {existing} umfasst {existingFrom} bis {existingTo}."
 
@@ -711,11 +711,11 @@ msgstr "Rechnung {number} gelöscht."
 msgid "Invoice date"
 msgstr "Rechnungsdatum"
 
-#: src/components/invoices/InvoicePreview.jsx:36
+#: src/components/invoices/InvoicePreview.jsx:39
 msgid "Invoice for {customerName}"
 msgstr "Rechnung für {customerName}"
 
-#: src/components/invoices/InvoicePreview.jsx:38
+#: src/components/invoices/InvoicePreview.jsx:41
 msgid "Invoice number {number}. It is given when you create the invoice."
 msgstr "Rechnungsnummer {number}. Sie wird vergeben, wenn du die Rechnung erstellst."
 
@@ -845,7 +845,7 @@ msgstr "Name"
 msgid "Name the rounding rule in reports"
 msgstr "Rundungsregel in Berichten nennen"
 
-#: src/components/invoices/InvoicePreview.jsx:83
+#: src/components/invoices/InvoicePreview.jsx:86
 msgid "Net amount"
 msgstr "Nettobetrag"
 
@@ -931,7 +931,7 @@ msgstr "Keine Rundung"
 msgid "No time recorded this month yet."
 msgstr "In diesem Monat ist noch keine Zeit erfasst."
 
-#: src/components/invoices/InvoicePreview.jsx:98
+#: src/components/invoices/InvoicePreview.jsx:102
 msgid "No VAT is charged under section 19 of the German VAT Act (UStG)."
 msgstr "Gemäß § 19 UStG wird keine Umsatzsteuer berechnet."
 
@@ -1009,7 +1009,7 @@ msgstr "Bitte versuche es erneut."
 msgid "PNG or JPEG, up to 1 MB and 2000 × 2000 pixels. Printed at the top left of the PDF report. It is saved as soon as you choose it."
 msgstr "PNG oder JPEG, bis zu 1 MB und 2000 × 2000 Pixel. Wird oben links im PDF-Bericht gedruckt. Es wird gespeichert, sobald du es auswählst."
 
-#: src/components/invoices/InvoicePreview.jsx:35
+#: src/components/invoices/InvoicePreview.jsx:38
 msgid "Preview"
 msgstr "Vorschau"
 
@@ -1028,7 +1028,7 @@ msgstr "Vorheriger Monat"
 #: src/components/EntryFilters.jsx:151
 #: src/components/EntryForm.jsx:39
 #: src/components/EntryResults.jsx:49
-#: src/components/invoices/InvoicePreview.jsx:63
+#: src/components/invoices/InvoicePreview.jsx:66
 #: src/pages/Reports.jsx:351
 msgid "Project"
 msgstr "Projekt"
@@ -1068,7 +1068,7 @@ msgstr "Projekte"
 msgid "Projects could not be loaded."
 msgstr "Projekte konnten nicht geladen werden."
 
-#: src/components/invoices/InvoicePreview.jsx:122
+#: src/components/invoices/InvoicePreview.jsx:126
 msgid "Put right what is missing first."
 msgstr "Ergänze zuerst, was fehlt."
 
@@ -1077,7 +1077,7 @@ msgid "Quarter hour (15 minutes)"
 msgstr "Viertelstunde (15 Minuten)"
 
 #: src/components/dashboard/BillingTable.jsx:52
-#: src/components/invoices/InvoicePreview.jsx:65
+#: src/components/invoices/InvoicePreview.jsx:68
 msgid "Rate"
 msgstr "Satz"
 
@@ -1471,11 +1471,11 @@ msgstr "Die Rechnung konnte nicht gelöscht werden."
 msgid "The invoice could not be prepared."
 msgstr "Die Rechnung konnte nicht vorbereitet werden."
 
-#: src/components/invoices/InvoicePreview.jsx:26
+#: src/components/invoices/InvoicePreview.jsx:27
 msgid "The invoice is in {language} (the language of the app)."
 msgstr "Die Rechnung ist auf {language} (die Sprache der App)."
 
-#: src/components/invoices/InvoicePreview.jsx:25
+#: src/components/invoices/InvoicePreview.jsx:26
 msgid "The invoice is in {language} (the report language of this customer)."
 msgstr "Die Rechnung ist auf {language} (die Berichtssprache dieses Kunden)."
 
@@ -1693,7 +1693,7 @@ msgstr "Zu viele fehlgeschlagene Versuche. Versuche es in ein paar Minuten erneu
 msgid "Total"
 msgstr "Gesamt"
 
-#: src/components/invoices/InvoicePreview.jsx:93
+#: src/components/invoices/InvoicePreview.jsx:96
 msgid "Total amount"
 msgstr "Gesamtbetrag"
 
@@ -1747,7 +1747,7 @@ msgstr "Globale Einstellung verwenden"
 msgid "VAT"
 msgstr "Umsatzsteuer"
 
-#: src/components/invoices/InvoicePreview.jsx:87
+#: src/components/invoices/InvoicePreview.jsx:90
 msgid "VAT {vatRate} %"
 msgstr "Umsatzsteuer {vatRate} %"
 
