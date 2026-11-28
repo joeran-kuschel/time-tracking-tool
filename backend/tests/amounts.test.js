@@ -402,3 +402,42 @@ describe('reportAmounts with a billable unit', () => {
     expect(projects.map((p) => p.minutes)).toEqual([60, 60]);
   });
 });
+
+describe('reportAmounts with a rate history (one line for each project and rate)', () => {
+  test('an entry of the same project with another rate gets its own line, in the order of the first entry', () => {
+    const { projects } = reportAmounts([entry(60, '80.00'), entry(30, '95.00'), entry(30, '80.00')]);
+
+    expect(projects.map((p) => [p.projectId, p.minutes, p.rateCents, p.cents])).toEqual([[1, 90, 8000, 12000], [1, 30, 9500, 4750]]);
+  });
+
+  test('each line is its minutes x its rate and the lines add up to the total and the entries', () => {
+    const { projects, totalCents, entryCents } = reportAmounts([entry(40, '80.00'), entry(65, '95.00'), entry(20, '95.00')]);
+
+    expect(projects.map((p) => p.cents)).toEqual([5333, 13459]);
+    expect(projects.reduce((sum, p) => sum + p.cents, 0)).toBe(totalCents);
+    expect(entryCents.reduce((sum, c) => sum + c, 0)).toBe(totalCents);
+  });
+
+  test('the same rate written differently ("80", "80.00", 80) stays one line', () => {
+    expect(reportAmounts([entry(10, '80'), entry(10, '80.00'), entry(10, 80)]).projects).toHaveLength(1);
+  });
+
+  test('two projects with the same rate stay two lines, and projects with the same name but other ids stay apart', () => {
+    const { projects } = reportAmounts([entry(10, '80.00'), entry(10, '80.00', { project_id: 2 })]);
+
+    expect(projects.map((p) => p.projectId)).toEqual([1, 2]);
+  });
+
+  test('without a project id the name and the rate are the key', () => {
+    const { projects } = reportAmounts([entry(10, '80.00', { project_id: undefined }), entry(10, '90.00', { project_id: undefined }), entry(10, '80.00', { project_id: undefined })]);
+
+    expect(projects.map((p) => [p.minutes, p.rateCents])).toEqual([[20, 8000], [10, 9000]]);
+  });
+
+  test('a billable unit rounds each line on its own', () => {
+    const { projects, totalCents } = reportAmounts([entry(40, '80.00'), entry(30, '95.00')], 60);
+
+    expect(projects.map((p) => [p.minutes, p.cents, p.adjustmentMinutes, p.adjustmentCents])).toEqual([[60, 8000, 20, 2667], [60, 9500, 30, 4750]]);
+    expect(totalCents).toBe(17500);
+  });
+});

@@ -26,8 +26,10 @@ export function summarize(entries, projects, adjustments = []) {
       const isRounded = (e) => e.billed_hours != null && e.billed_amount != null
       const rounded = own.filter(isRounded)
       const exact = own.filter((e) => !isRounded(e))
-      const rateCents = Math.max(0, Math.round(Number(project.hourly_rate ?? 0) * 100) || 0)
-      const exactCents = exact.reduce((sum, e) => sum + Math.round((Math.max(0, minutesBetween(e.start_time, e.end_time)) * rateCents) / 60), 0)
+      // The rate of an entry is the one valid in its month (the project's rate history, priced by the server); the project's
+      // own rate is only the fallback for entries without one
+      const rateCentsOf = (e) => Math.max(0, Math.round(Number(e.hourly_rate ?? project.hourly_rate ?? 0) * 100) || 0)
+      const exactCents = exact.reduce((sum, e) => sum + Math.round((Math.max(0, minutesBetween(e.start_time, e.end_time)) * rateCentsOf(e)) / 60), 0)
       const adjustment = adjustments.find((a) => a.projectId === project.id)
       const minutes = exact.reduce((sum, e) => sum + minutesBetween(e.start_time, e.end_time), 0)
         + rounded.reduce((sum, e) => sum + minutesOfHours(e.billed_hours), 0) + (adjustment?.minutes ?? 0)

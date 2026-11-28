@@ -61,7 +61,7 @@ async function prepare(req, res) {
     res.status(404).json({ error: 'Customer not found' });
     return null;
   }
-  const [stored, settings] = await Promise.all([TimeEntry.getByCustomerIdInRange(customerId, range), Settings.get()]);
+  const [stored, settings] = await Promise.all([TimeEntry.getByCustomerIdInRange(customerId, range, timeZone), Settings.get()]);
   // The same hours as a report of the period: the customer's own rounding rule, else the global one
   // With grouped, the entries of one day and task are rounded as one (utils/tasks.js), like the grouped report
   const entries = withBilledHours(grouped ? groupByTask(stored, timeZone) : stored, roundingRuleOf(settings));

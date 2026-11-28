@@ -332,10 +332,20 @@ describe('timeEntryController.getByCustomerId', () => {
     TimeEntry.getByCustomerId.mockResolvedValue([{ id: 1 }]);
     const res = mockResponse();
 
-    await controller.getByCustomerId({ params: { customerId: '3' } }, res);
+    await controller.getByCustomerId({ params: { customerId: '3' }, query: {} }, res);
 
-    expect(TimeEntry.getByCustomerId).toHaveBeenCalledWith('3');
+    expect(TimeEntry.getByCustomerId).toHaveBeenCalledWith('3', 'UTC');
     expect(res.json).toHaveBeenCalledWith([{ id: 1 }]);
+  });
+
+  test('prices the entries in the time zone of the query, UTC when it is unknown', async () => {
+    TimeEntry.getByCustomerId.mockResolvedValue([]);
+
+    await controller.getByCustomerId({ params: { customerId: '3' }, query: { tz: 'Europe/Berlin' } }, mockResponse());
+    await controller.getByCustomerId({ params: { customerId: '3' }, query: { tz: 'nowhere' } }, mockResponse());
+
+    expect(TimeEntry.getByCustomerId).toHaveBeenNthCalledWith(1, '3', 'Europe/Berlin');
+    expect(TimeEntry.getByCustomerId).toHaveBeenNthCalledWith(2, '3', 'UTC');
   });
 
   describe('with a rounding rule', () => {
@@ -352,7 +362,7 @@ describe('timeEntryController.getByCustomerId', () => {
       TimeEntry.getByCustomerId.mockResolvedValue([entry(1, 65), entry(2, 20)]);
       const res = mockResponse();
 
-      await controller.getByCustomerId({ params: { customerId: '3' } }, res);
+      await controller.getByCustomerId({ params: { customerId: '3' }, query: {} }, res);
 
       const body = res.json.mock.calls[0][0];
       expect(body.map((e) => [e.billed_hours, e.billed_amount])).toEqual([['1.25', '100.00'], ['0.50', '40.00']]);
@@ -366,7 +376,7 @@ describe('timeEntryController.getByCustomerId', () => {
       TimeEntry.getByCustomerId.mockResolvedValue([running, backwards]);
       const res = mockResponse();
 
-      await controller.getByCustomerId({ params: { customerId: '3' } }, res);
+      await controller.getByCustomerId({ params: { customerId: '3' }, query: {} }, res);
 
       expect(res.json.mock.calls[0][0].map((e) => [e.billed_hours, e.billed_amount])).toEqual([[null, null], [null, null]]);
     });
@@ -377,8 +387,8 @@ describe('timeEntryController.getByCustomerId', () => {
       const a = mockResponse();
       const b = mockResponse();
 
-      await controller.getByCustomerId({ params: { customerId: '3' } }, a);
-      await controller.getByCustomerId({ params: { customerId: '3' } }, b);
+      await controller.getByCustomerId({ params: { customerId: '3' }, query: {} }, a);
+      await controller.getByCustomerId({ params: { customerId: '3' }, query: {} }, b);
 
       expect(a.json.mock.calls[0][0][0]).toMatchObject({ billed_hours: '2.00', billed_amount: '160.00', billed_rule: { minutes: 60, direction: 'up' } });
       expect(b.json.mock.calls[0][0][0]).toMatchObject({ billed_hours: null, billed_amount: null, billed_rule: null });
@@ -388,7 +398,7 @@ describe('timeEntryController.getByCustomerId', () => {
       TimeEntry.getByCustomerId.mockResolvedValue([{ ...entry(5, 10), end_time: null, customer_rounding_minutes: 30, customer_rounding_direction: 'up' }]);
       const res = mockResponse();
 
-      await controller.getByCustomerId({ params: { customerId: '3' } }, res);
+      await controller.getByCustomerId({ params: { customerId: '3' }, query: {} }, res);
 
       expect(res.json.mock.calls[0][0][0]).toMatchObject({ billed_hours: null, billed_amount: null, billed_rule: { minutes: 30, direction: 'up' } });
     });
@@ -396,7 +406,7 @@ describe('timeEntryController.getByCustomerId', () => {
     test('reads the settings once', async () => {
       TimeEntry.getByCustomerId.mockResolvedValue([entry(1, 65)]);
 
-      await controller.getByCustomerId({ params: { customerId: '3' } }, mockResponse());
+      await controller.getByCustomerId({ params: { customerId: '3' }, query: {} }, mockResponse());
 
       expect(Settings.get).toHaveBeenCalledTimes(1);
     });
@@ -408,7 +418,7 @@ describe('timeEntryController.getByCustomerId', () => {
     jest.spyOn(console, 'error').mockImplementation(() => {});
     const res = mockResponse();
 
-    await controller.getByCustomerId({ params: { customerId: '3' } }, res);
+    await controller.getByCustomerId({ params: { customerId: '3' }, query: {} }, res);
 
     expect(res.status).toHaveBeenCalledWith(500);
     console.error.mockRestore();
@@ -419,7 +429,7 @@ describe('timeEntryController.getByCustomerId', () => {
     jest.spyOn(console, 'error').mockImplementation(() => {});
     const res = mockResponse();
 
-    await controller.getByCustomerId({ params: { customerId: '3' } }, res);
+    await controller.getByCustomerId({ params: { customerId: '3' }, query: {} }, res);
 
     expect(res.status).toHaveBeenCalledWith(500);
     console.error.mockRestore();

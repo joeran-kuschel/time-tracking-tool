@@ -266,3 +266,52 @@ describe('summarize with adjustments of the billable unit', () => {
     expect(summary.projects[0]).toMatchObject({ minutes: 60, amount: 95 })
   })
 })
+
+describe('summarize with the rate history (hourly_rate of an entry)', () => {
+  // Website: 80 until October, 95 from November; the entries carry the rate of their month
+  const history = [
+    { id: 1, project_id: 7, hourly_rate: '80.00', start_time: '2026-10-21T09:00:00', end_time: '2026-10-21T11:00:00' },
+    { id: 2, project_id: 7, hourly_rate: '95.00', start_time: '2026-11-03T09:00:00', end_time: '2026-11-03T11:00:00' },
+  ]
+
+  test('prices each entry with its own rate, not the rate of the project', () => {
+    const summary = summarize(history, projects)
+
+    expect(summary.minutes).toBe(240)
+    expect(summary.amount).toBe(2 * 80 + 2 * 95)
+    expect(summary.projects.map((p) => [p.minutes, p.amount])).toEqual([[240, 350]])
+  })
+
+  test('a month with one rate is priced with it', () => {
+    expect(summarize([history[0]], projects).amount).toBe(160)
+    expect(summarize([history[1]], projects).amount).toBe(190)
+  })
+
+  test('falls back to the rate of the project for an entry without one', () => {
+    const { hourly_rate, ...bare } = history[0]
+
+    expect(summarize([bare], projects).amount).toBe(2 * 95)
+    expect(summarize([{ ...bare, hourly_rate: null }], projects).amount).toBe(2 * 95)
+  })
+
+  test('an entry rate of 0 is a rate, not a missing one', () => {
+    expect(summarize([{ ...history[0], hourly_rate: '0.00' }], projects).amount).toBe(0)
+  })
+
+  test('a negative or invalid entry rate counts as 0', () => {
+    expect(summarize([{ ...history[0], hourly_rate: '-5.00' }], projects).amount).toBe(0)
+    expect(summarize([{ ...history[0], hourly_rate: 'abc' }], projects).amount).toBe(0)
+  })
+
+  test('rounded entries keep the amount of the server, which has priced them already', () => {
+    const rounded = { ...history[1], billed_hours: '2.50', billed_amount: '237.50' }
+
+    expect(summarize([history[0], rounded], projects).amount).toBeCloseTo(160 + 237.5, 10)
+  })
+
+  test('an exact entry next to a rounded one in the same project uses its own rate', () => {
+    const rounded = { ...history[1], billed_hours: '2.50', billed_amount: '237.50' }
+
+    expect(summarize([rounded, history[0]], projects).projects[0].amount).toBeCloseTo(397.5, 10)
+  })
+})

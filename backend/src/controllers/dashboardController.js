@@ -30,7 +30,7 @@ exports.get = async (req, res) => {
 
     const lastMonth = previousMonth(period);
     const [entries, recent, projects, reports, settings] = await Promise.all([
-      TimeEntry.getInRange(from, to),
+      TimeEntry.getInRange(from, to, parseTimeZone(req.query.tz)),
       TimeEntry.getRecent(RECENT_ENTRIES),
       Project.getAllWithCustomer(),
       ReportStatus.forMonth(lastMonth.year, lastMonth.month, monthRange(lastMonth, parseTimeZone(req.query.tz))),

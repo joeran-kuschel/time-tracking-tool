@@ -1,4 +1,4 @@
-const { parseMonth, previousMonth, nextMonth, parseTimeZone, monthRange, dayRange } = require('../src/utils/period');
+const { parseMonth, previousMonth, nextMonth, parseTimeZone, monthRange, dayRange, currentMonth } = require('../src/utils/period');
 
 describe('parseMonth', () => {
   test('parses month and year from query strings', () => {
@@ -90,5 +90,20 @@ describe('dayRange', () => {
     expect(dayRange('2026-09-21', undefined, 'UTC')).toEqual({ from: '2026-09-21T00:00:00.000Z', to: null });
     expect(dayRange(null, '2026-09-21', 'UTC')).toEqual({ from: null, to: '2026-09-22T00:00:00.000Z' });
     expect(dayRange(undefined, undefined, 'UTC')).toEqual({ from: null, to: null });
+  });
+});
+
+describe('currentMonth', () => {
+  test.each([
+    ['2026-11-28T10:00:00Z', '2026-11'],
+    ['2026-01-01T00:00:00Z', '2026-01'],
+    ['2026-12-31T23:59:59Z', '2026-12'],
+    ['2027-01-01T00:00:00Z', '2027-01'],
+  ])('%s is in the month %s (UTC)', (now, month) => {
+    expect(currentMonth(new Date(now))).toBe(month);
+  });
+
+  test('without an argument it is the month of today', () => {
+    expect(currentMonth()).toBe(new Date().toISOString().slice(0, 7));
   });
 });

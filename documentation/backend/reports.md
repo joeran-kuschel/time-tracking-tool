@@ -30,7 +30,7 @@ The money rules are in one place, `utils/amounts.js`, and are the same for all t
 - An entry counts whole minutes (`reportMinutes` in `utils/hours.js`): the time between start and end rounded to a whole
   minute (half up), or with a rounding rule the rounded `billed_hours`. The PDF and the Reports page print them as
   `h:mm h` ([Durations](../ui/durations.md)).
-- The rate is the project's `hourly_rate` (`DECIMAL(10,2)`), counted in cents. A missing or invalid rate counts as 0.
+- The rate is the project's rate valid in the month the entry starts in ([Rate history](projects.md#rate-history); `hourly_rate` of the entry, `DECIMAL(10,2)`), counted in cents. A missing or invalid rate counts as 0. A report has one rate for each project, because a rate applies from a month.
 - An entry's amount is `round(minutes × rate in cents / 60)` cents, so every printed row equals the printed time × the
   printed rate (1:05 h at 95,00 €/h is 102,92 €; before durations became `h:mm`, the amount was calculated from the
   printed 1,08 h and was 102,60 €).

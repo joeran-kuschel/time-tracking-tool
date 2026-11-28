@@ -1,9 +1,21 @@
 const Customer = require('../models/Customer');
 const Project = require('../models/Project');
 const TimeEntry = require('../models/TimeEntry');
+const ProjectRate = require('../models/ProjectRate');
+const { currentMonth } = require('../utils/period');
 
 // A missing rate is allowed (0 on create, unchanged on update); otherwise a number >= 0
 const isValidRate = (rate) => rate === undefined || rate === null || (rate !== '' && Number.isFinite(Number(rate)) && Number(rate) >= 0);
+
+// The month a new rate applies from, as 'YYYY-MM' in the body: { validFrom: 'YYYY-MM-01' } (the current month when the body does
+// not name one), or { invalid: true }. A rate starts at the beginning of a month, so a project has one rate in each month.
+function parseValidFrom(body) {
+  if (body.validFrom === undefined || body.validFrom === null) return { validFrom: `${currentMonth()}-01` };
+  const match = typeof body.validFrom === 'string' ? /^(\d{4})-(0[1-9]|1[0-2])$/.exec(body.validFrom) : null;
+  // 1970-01 is the "since the beginning" of every project, which a later rate must not replace
+  const inRange = match && body.validFrom > '1970-01' && body.validFrom <= '2100-12';
+  return inRange ? { validFrom: `${body.validFrom}-01` } : { invalid: true };
+}
 
 // A positive whole number that fits Postgres' INTEGER; anything else would only fail in the database with a 500
 const isValidId = (id) => ['number', 'string'].includes(typeof id) && /^\d+$/.test(String(id)) && Number(id) <= 2147483647;
@@ -64,8 +76,12 @@ exports.update = async (req, res) => {
     if (!isValidRate(hourlyRate)) {
       return res.status(400).json({ error: 'hourlyRate must be a number of at least 0' });
     }
+    const { validFrom, invalid } = parseValidFrom(req.body);
+    if (invalid) {
+      return res.status(400).json({ error: 'validFrom must be a month as YYYY-MM' });
+    }
 
-    const project = await Project.update(req.params.id, name, hourlyRate);
+    const project = await Project.update(req.params.id, name, hourlyRate, validFrom);
     if (!project) {
       return res.status(404).json({ error: 'Project not found' });
     }
@@ -73,6 +89,20 @@ exports.update = async (req, res) => {
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: 'Failed to update project' });
+  }
+};
+
+// The rate history of a project, newest first: [{ validFrom: 'YYYY-MM-DD', hourlyRate: '95.00' }]
+exports.getRates = async (req, res) => {
+  try {
+    if (!isValidId(req.params.id) || !(await Project.getById(req.params.id))) {
+      return res.status(404).json({ error: 'Project not found' });
+    }
+    const rates = await ProjectRate.forProject(req.params.id);
+    res.json(rates.map((rate) => ({ validFrom: rate.valid_from, hourlyRate: rate.hourly_rate })));
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Failed to fetch the rates' });
   }
 };
 

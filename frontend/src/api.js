@@ -127,8 +127,12 @@ export const api = {
   createProject: (customerId, name, hourlyRate) =>
     request('/projects', { method: 'POST', body: { customerId, name, hourlyRate } }),
 
-  updateProject: (id, name, hourlyRate) =>
-    request(`/projects/${id}`, { method: 'PUT', body: { name, hourlyRate } }),
+  // A changed hourlyRate applies from the month validFrom ('YYYY-MM', the current month without one); earlier months keep theirs
+  updateProject: (id, name, hourlyRate, validFrom) =>
+    request(`/projects/${id}`, { method: 'PUT', body: { name, hourlyRate, ...(validFrom && { validFrom }) } }),
+
+  // The rate history of a project, newest first: [{ validFrom: 'YYYY-MM-DD', hourlyRate: '95.00' }]
+  getProjectRates: (id) => request(`/projects/${id}/rates`),
 
   deleteProject: (id) => request(`/projects/${id}`, { method: 'DELETE' }),
   archiveProject: (id) => request(`/projects/${id}/archive`, { method: 'POST' }),
@@ -159,7 +163,7 @@ export const api = {
   getActiveEntry: () => request('/time-entries/active'),
 
   // All entries of the customer's projects, with project_name
-  getCustomerTimeEntries: (customerId) => request(`/time-entries/customer/${customerId}`),
+  getCustomerTimeEntries: (customerId) => request(`/time-entries/customer/${customerId}?tz=${timeZone()}`),
 
   // What the customer's billable unit adds to the billing figures of a month: { unit, adjustments }
   getCustomerBilling: (customerId, { month, year }) =>

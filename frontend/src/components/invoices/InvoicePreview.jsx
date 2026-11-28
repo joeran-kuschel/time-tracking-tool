@@ -71,7 +71,7 @@ function InvoicePreview({ preview, customer, overlapping, confirming, creating, 
             </thead>
             <tbody>
               {preview.lines.map((line) => (
-                <tr key={`${line.projectId}-${line.name}`}>
+                <tr key={`${line.projectId}-${line.name}-${line.hourlyRate}`}>
                   <td className={cell}>{line.name}</td>
                   <td className={`${cell} whitespace-nowrap text-right font-mono text-sm`}>{formatDuration(i18n, line.minutes)}</td>
                   <td className={`${cell} whitespace-nowrap text-right font-mono text-sm`}>{formatRate(i18n, line.hourlyRate)}</td>

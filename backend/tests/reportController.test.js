@@ -126,7 +126,7 @@ describe('reportController.generatePDF', () => {
 
     await controller.generatePDF({ params: { customerId: '1' }, query: { month: '10', year: '2026', tz: 'Europe/Berlin' } }, res);
 
-    expect(TimeEntry.getByCustomerIdInRange).toHaveBeenCalledWith('1', { from: '2026-09-30T22:00:00.000Z', to: '2026-10-31T23:00:00.000Z' });
+    expect(TimeEntry.getByCustomerIdInRange).toHaveBeenCalledWith('1', { from: '2026-09-30T22:00:00.000Z', to: '2026-10-31T23:00:00.000Z' }, 'Europe/Berlin');
     expect(generateReportPDF).toHaveBeenCalledWith([{ id: 1 }], expect.objectContaining({ timeZone: 'Europe/Berlin' }));
   });
 
@@ -195,7 +195,7 @@ describe('reportController.exportCsv', () => {
 
     await controller.exportCsv(request({ month: '10', tz: 'Europe/Berlin' }), res);
 
-    expect(TimeEntry.getByCustomerIdInRange).toHaveBeenCalledWith('1', { from: '2026-09-30T22:00:00.000Z', to: '2026-10-31T23:00:00.000Z' });
+    expect(TimeEntry.getByCustomerIdInRange).toHaveBeenCalledWith('1', { from: '2026-09-30T22:00:00.000Z', to: '2026-10-31T23:00:00.000Z' }, 'Europe/Berlin');
     expect(res.send.mock.calls[0][0]).toContain('2026-03-02;09:00;10:30;');
   });
 
@@ -283,7 +283,7 @@ describe('reportController.getMonthlyReport', () => {
 
     await controller.getMonthlyReport({ params: { customerId: '1' }, query: { month: '10', year: '2026', tz: 'Europe/Berlin' } }, res);
 
-    expect(TimeEntry.getByCustomerIdInRange).toHaveBeenCalledWith('1', { from: '2026-09-30T22:00:00.000Z', to: '2026-10-31T23:00:00.000Z' });
+    expect(TimeEntry.getByCustomerIdInRange).toHaveBeenCalledWith('1', { from: '2026-09-30T22:00:00.000Z', to: '2026-10-31T23:00:00.000Z' }, 'Europe/Berlin');
   });
 
   test.each([

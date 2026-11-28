@@ -10,6 +10,8 @@ import MissingRecord from '../components/MissingRecord'
 import Timer from '../components/Timer'
 import MonthSummary from '../components/MonthSummary'
 import { roundingOfEntries } from '../rounding'
+import { monthValue, rateMonthOptions } from '../rates'
+import RateHistory from '../components/RateHistory'
 import { GLOBAL_UNIT, billableUnitFieldOf, billableUnitOptions, billableUnitValueOf, ownBillableUnitLabel } from '../customerBillableUnit'
 import { GLOBAL_ROUNDING, ownRoundingLabel, roundingFieldsOf, roundingOptions, roundingValueOf } from '../customerRounding'
 import { APP_LANGUAGE, reportLanguageFieldOf, reportLanguageOptions, reportLanguageValueOf } from '../reportLanguage'
@@ -63,6 +65,8 @@ function TimeTracking({ customers, onCustomersChange, timer, settings }) {
   const [entries, setEntries] = useState([])
   // What the customer's billable unit adds to this month's figures, next to the entries (the month summary)
   const [billing, setBilling] = useState(NO_BILLING)
+  // The rate history of the selected project, newest first (shown when it has changed)
+  const [rates, setRates] = useState([])
   // The open add dialog: 'customer', 'project', 'entry' or null
   const [dialog, setDialog] = useState(null)
   const [runAdd, addError, clearAddError] = useAction()
@@ -187,6 +191,18 @@ function TimeTracking({ customers, onCustomersChange, timer, settings }) {
 
   const refreshEntries = () => selectedCustomerId && loadEntries(selectedCustomerId)
 
+  // The rate history of the selected project; the answer of a project selected before is dropped
+  const shownProjectId = useRef(selectedProjectId)
+  const loadRates = async (projectId) => {
+    const data = await api.getProjectRates(projectId).catch(() => null)
+    if (data && projectId === shownProjectId.current) setRates(data)
+  }
+  useEffect(() => {
+    shownProjectId.current = selectedProjectId
+    setRates([])
+    if (selectedProjectId && projects.some((p) => p.id === selectedProjectId)) loadRates(selectedProjectId)
+  }, [selectedProjectId, projectsOf])
+
   // Setting the task of several entries: what is selected is gone when another customer or project opens, and so are
   // entries that were deleted
   const bulk = useBulkTask(refreshEntries)
@@ -308,7 +324,12 @@ function TimeTracking({ customers, onCustomersChange, timer, settings }) {
     { name: 'name', label: t`Name`, required: true },
     { name: 'hourlyRate', label: t`Hourly rate (€)`, type: 'number', min: 0, step: 0.01 },
   ]
-  const projectForm = { legend: t`Edit project`, fields: projectFields, toValues: (p) => ({ name: p.name, hourlyRate: String(Number(p.hourly_rate)) }) }
+  // Editing also asks from which month a changed rate applies (the rate history: earlier months keep their rate)
+  const projectForm = {
+    legend: t`Edit project`,
+    fields: [...projectFields, { name: 'validFrom', label: t`A changed rate applies from`, type: 'select', options: rateMonthOptions(i18n) }],
+    toValues: (p) => ({ name: p.name, hourlyRate: String(Number(p.hourly_rate)), validFrom: monthValue(new Date()) }),
+  }
   const toRate = (value) => (value === '' ? 0 : Number(value))
   // What the form for a new project starts with (Settings: default hourly rate); empty without a default or before the settings are loaded
   const defaultRate = settings?.values?.defaultHourlyRate
@@ -325,9 +346,10 @@ function TimeTracking({ customers, onCustomersChange, timer, settings }) {
     return created
   }
 
-  const updateProject = async (project, { name, hourlyRate }) => {
-    const saved = await api.updateProject(project.id, name.trim(), toRate(hourlyRate))
-    await loadProjects(selectedCustomerId)
+  const updateProject = async (project, { name, hourlyRate, validFrom }) => {
+    const saved = await api.updateProject(project.id, name.trim(), toRate(hourlyRate), validFrom)
+    // The entries carry the rate of their month, so a changed rate needs them (and the month summary) again
+    await Promise.all([loadProjects(selectedCustomerId), loadRates(project.id), refreshEntries()])
     return saved
   }
 
@@ -505,6 +527,7 @@ function TimeTracking({ customers, onCustomersChange, timer, settings }) {
             ) : (
               projectFilter(null)
             )}
+            {selectedProject && <RateHistory rates={rates} />}
             {projectMissing && (
               <MissingRecord
                 message={t`This project does not exist (any more).`}

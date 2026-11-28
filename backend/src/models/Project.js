@@ -1,9 +1,14 @@
 const pool = require('../config/database');
+const ProjectRate = require('./ProjectRate');
+const { currentMonth } = require('../utils/period');
+
+// The columns of a project with its rate valid today as hourly_rate (the history is in project_rates, see models/ProjectRate.js)
+const COLUMNS = `p.id, p.customer_id, p.name, ${ProjectRate.RATE_NOW} AS hourly_rate, p.archived_at, p.created_at, p.updated_at`;
 
 class Project {
   static async getByCustomerId(customerId) {
     const result = await pool.query(
-      'SELECT * FROM projects WHERE customer_id = $1 ORDER BY name ASC',
+      `SELECT ${COLUMNS} FROM projects p ${ProjectRate.JOIN_NOW} WHERE p.customer_id = $1 ORDER BY p.name ASC`,
       [customerId]
     );
     return result.rows;
@@ -13,8 +18,9 @@ class Project {
   // customer, then project
   static async getAllWithCustomer() {
     const result = await pool.query(
-      `SELECT p.*, c.name as customer_name, c.archived_at AS customer_archived_at
+      `SELECT ${COLUMNS}, c.name as customer_name, c.archived_at AS customer_archived_at
        FROM projects p
+       ${ProjectRate.JOIN_NOW}
        JOIN customers c ON p.customer_id = c.id
        ORDER BY c.name, p.name`
     );
@@ -22,25 +28,37 @@ class Project {
   }
 
   static async getById(id) {
-    const result = await pool.query('SELECT * FROM projects WHERE id = $1', [id]);
+    const result = await pool.query(`SELECT ${COLUMNS} FROM projects p ${ProjectRate.JOIN_NOW} WHERE p.id = $1`, [id]);
     return result.rows[0];
   }
 
+  // The first rate of the project is "since the beginning" in its rate history
   static async create(customerId, name, hourlyRate) {
+    const rate = hourlyRate || 0;
     const result = await pool.query(
-      'INSERT INTO projects (customer_id, name, hourly_rate) VALUES ($1, $2, $3) RETURNING *',
-      [customerId, name, hourlyRate || 0]
+      'INSERT INTO projects (customer_id, name, hourly_rate) VALUES ($1, $2, $3) RETURNING id',
+      [customerId, name, rate]
     );
-    return result.rows[0];
+    await ProjectRate.set(result.rows[0].id, ProjectRate.BEGINNING, rate);
+    return Project.getById(result.rows[0].id);
   }
 
-  // Leaving out the hourly rate keeps the stored one
-  static async update(id, name, hourlyRate) {
+  // Leaving out the hourly rate keeps the stored one. A rate that differs from the one valid in the month `validFrom`
+  // ('YYYY-MM-01') applies from that month: the history gets a row for it (or replaces the one of that month), and earlier
+  // months keep their rate. A rate that is the same changes nothing, so renaming a project adds no history.
+  static async update(id, name, hourlyRate, validFrom = `${currentMonth()}-01`) {
     const result = await pool.query(
-      'UPDATE projects SET name = $1, hourly_rate = COALESCE($2::numeric, hourly_rate), updated_at = CURRENT_TIMESTAMP WHERE id = $3 RETURNING *',
-      [name, hourlyRate ?? null, id]
+      'UPDATE projects SET name = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2 RETURNING id',
+      [name, id]
     );
-    return result.rows[0];
+    if (result.rows.length === 0) return undefined;
+    if (hourlyRate !== undefined && hourlyRate !== null) {
+      const current = await ProjectRate.effectiveAt(id, validFrom);
+      if (current === undefined || Number(current) !== Number(hourlyRate)) {
+        await ProjectRate.set(id, validFrom, hourlyRate);
+      }
+    }
+    return Project.getById(id);
   }
 
   // Archives (true) or restores (false) a project, like Customer.setArchived; answers the project or undefined
@@ -51,7 +69,7 @@ class Project {
        WHERE id = $2 RETURNING *`,
       [archived, id]
     );
-    return result.rows[0];
+    return result.rows[0] && Project.getById(id);
   }
 
   // Whether time can no longer be added to the project: it is archived or its customer is. Undefined for an unknown project.

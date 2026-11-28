@@ -77,6 +77,7 @@ is not moved then.
   the rate, rounded once, so printed hours × printed rate equal the printed amount. The preview has `billableUnit` (minutes) with
   a unit, and the PDF names it in a sentence under the totals (`report.unit.*`). Nothing is stored for it: the stored lines are
   the billed ones. Without a unit nothing changes.
+- **Rate change:** a project has one rate in each month ([Rate history](projects.md#rate-history)). When the rate changes inside the period, the invoice has **one line for each project and rate**, in order of name, then rate (for example *Website* at 95,00 €/h for the months before and *Website* at 100,00 €/h from December), so every line equals its hours × its rate. With a billable unit the hours are rounded per project and month first.
 - **Net** is the sum of the lines. **VAT** is net × the rate of the settings / 100, rounded to cents (halves up); for a
   small business (`vatMode` `small_business`) it is 0 and gross equals net. **Gross** is net plus VAT.
 

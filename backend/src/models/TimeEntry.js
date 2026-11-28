@@ -1,4 +1,6 @@
 const pool = require('../config/database');
+const ProjectRate = require('./ProjectRate');
+const { withRates } = require('../utils/rates');
 const { taskKey } = require('../utils/tasks');
 
 // Entries with their project, hourly rate and customer, for reports and the dashboard
@@ -10,6 +12,10 @@ const PROJECT_AND_CUSTOMER_JOINS = `FROM time_entries te
 const CUSTOMER_BILLING_OPTIONS = 'c.rounding_minutes AS customer_rounding_minutes, c.rounding_direction AS customer_rounding_direction, c.billable_unit_minutes AS customer_billable_unit_minutes';
 const WITH_PROJECT_AND_CUSTOMER = `SELECT te.*, p.name as project_name, p.hourly_rate, c.name as customer_name, c.id as customer_id, ${CUSTOMER_BILLING_OPTIONS}
        ${PROJECT_AND_CUSTOMER_JOINS}`;
+
+// The entries priced by the rate history of their projects: hourly_rate is the rate valid in the month an entry starts in, in the
+// time zone (the month of its report). Entries of the money figures only; the joined p.hourly_rate is the project's own column.
+const priced = async (rows, timeZone) => withRates(rows, await ProjectRate.getAll(), timeZone);
 
 // Whitelist of the sort orders of the search; the id breaks ties so that pages never overlap
 const SEARCH_ORDER = {
@@ -133,7 +139,7 @@ class TimeEntry {
 
   // All entries of a customer's projects with the project name, its hourly rate and the customer's rounding rule,
   // grouped by project name, newest first
-  static async getByCustomerId(customerId) {
+  static async getByCustomerId(customerId, timeZone) {
     const result = await pool.query(
       `SELECT te.*, p.name as project_name, p.hourly_rate, ${CUSTOMER_BILLING_OPTIONS}
        FROM time_entries te
@@ -143,7 +149,7 @@ class TimeEntry {
        ORDER BY p.name, te.start_time DESC`,
       [customerId]
     );
-    return result.rows;
+    return priced(result.rows, timeZone);
   }
 
   // The running entry (no end_time) with its project and customer, or undefined
@@ -161,25 +167,25 @@ class TimeEntry {
   }
 
   // A customer's entries that start in [from, to) (ISO strings, see monthRange in utils/period.js), newest first
-  static async getByCustomerIdInRange(customerId, { from, to }) {
+  static async getByCustomerIdInRange(customerId, { from, to }, timeZone) {
     const result = await pool.query(
       `${WITH_PROJECT_AND_CUSTOMER}
        WHERE c.id = $1 AND te.start_time >= $2 AND te.start_time < $3
        ORDER BY te.start_time DESC`,
       [customerId, from, to]
     );
-    return result.rows;
+    return priced(result.rows, timeZone);
   }
 
   // Entries of all customers that start in [from, to), running ones included, oldest first
-  static async getInRange(from, to) {
+  static async getInRange(from, to, timeZone) {
     const result = await pool.query(
       `${WITH_PROJECT_AND_CUSTOMER}
        WHERE te.start_time >= $1 AND te.start_time < $2
        ORDER BY te.start_time`,
       [from, to]
     );
-    return result.rows;
+    return priced(result.rows, timeZone);
   }
 
   // The latest finished entries of all customers, newest first

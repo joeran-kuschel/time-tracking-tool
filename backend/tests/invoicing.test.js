@@ -408,3 +408,62 @@ describe('parseInvoiceRequest: groupByTask', () => {
     }
   });
 });
+
+describe('buildInvoice across a rate change', () => {
+  const at = (iso, minutes) => ({ start_time: iso, end_time: new Date(Date.parse(iso) + minutes * 60000).toISOString() });
+  const entry = (project, projectId, minutes, rate, iso = '2026-10-05T08:00:00Z') => ({ project_id: projectId, project_name: project, hourly_rate: rate, ...at(iso, minutes) });
+  const options = (extra = {}) => ({ vatMode: 'regular', vatRate: 19, ...extra });
+  const summary = (result) => result.lines.map((line) => [line.name, line.projectId, line.rateCents, line.minutes, line.cents]);
+
+  test('a project with two rates in the period has a line for each, oldest rate first', () => {
+    const result = buildInvoice([entry('Website', 1, 60, '95.00', '2026-11-05T08:00:00Z'), entry('Website', 1, 120, '80.00')], options());
+
+    expect(summary(result)).toEqual([['Website', 1, 8000, 120, 16000], ['Website', 1, 9500, 60, 9500]]);
+    expect(result.netCents).toBe(25500);
+  });
+
+  test('entries with the same rate in different months are one line', () => {
+    const result = buildInvoice([entry('Website', 1, 60, '80.00'), entry('Website', 1, 30, '80.00', '2026-11-05T08:00:00Z')], options());
+
+    expect(summary(result)).toEqual([['Website', 1, 8000, 90, 12000]]);
+  });
+
+  test('sorts by name, then project id, then rate', () => {
+    const result = buildInvoice([
+      entry('Website', 2, 60, '70.00'), entry('Website', 1, 60, '95.00'), entry('Website', 1, 60, '80.00'), entry('App', 3, 60, '50.00'),
+    ], options());
+
+    expect(result.lines.map((line) => [line.name, line.projectId, line.rateCents])).toEqual([['App', 3, 5000], ['Website', 1, 8000], ['Website', 1, 9500], ['Website', 2, 7000]]);
+  });
+
+  test('with a billable unit each month rounds on its own and the lines of one rate are summed', () => {
+    const entries = [
+      entry('Website', 1, 40, '80.00', '2026-10-05T08:00:00Z'),
+      entry('Website', 1, 40, '80.00', '2026-10-06T08:00:00Z'),
+      entry('Website', 1, 30, '95.00', '2026-11-05T08:00:00Z'),
+      entry('Website', 1, 20, '80.00', '2026-12-05T08:00:00Z'),
+    ];
+
+    const result = buildInvoice(entries, options({ unit: 60 }));
+
+    // October 80 -> 120 at 80; November 30 -> 60 at 95; December 20 -> 60 at 80 (the same rate as October: one line of 180 minutes)
+    expect(summary(result)).toEqual([['Website', 1, 8000, 180, 24000], ['Website', 1, 9500, 60, 9500]]);
+  });
+
+  test('the month follows the time zone: 23:30 UTC on 31 October is November in Europe/Berlin, so the unit rounds two months', () => {
+    const entries = [entry('Website', 1, 30, '80.00', '2026-10-31T23:30:00Z'), entry('Website', 1, 30, '80.00', '2026-10-30T10:00:00Z')];
+
+    const berlin = buildInvoice(entries, options({ unit: 60, timeZone: 'Europe/Berlin' }));
+    const utc = buildInvoice(entries, options({ unit: 60, timeZone: 'UTC' }));
+
+    expect(summary(berlin).map((l) => l[3])).toEqual([120]);
+    expect(summary(utc).map((l) => l[3])).toEqual([60]);
+  });
+
+  test('the net is the sum of the lines and each line is its minutes x its rate', () => {
+    const result = buildInvoice([entry('Website', 1, 65, '80.00'), entry('Website', 1, 20, '33.33', '2026-11-05T08:00:00Z')], options());
+
+    expect(result.netCents).toBe(result.lines.reduce((sum, line) => sum + line.cents, 0));
+    for (const line of result.lines) expect(line.cents).toBe(Math.round((line.minutes * line.rateCents) / 60));
+  });
+});
