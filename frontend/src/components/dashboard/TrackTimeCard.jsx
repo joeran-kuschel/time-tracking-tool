@@ -31,9 +31,9 @@ function TrackTimeCard({ projects, defaultProjectId, timer, onSaved }) {
   const [savedCount, setSavedCount] = useState(0)
   const taskSuggestions = useTaskSuggestions(projectId, savedCount)
 
-  const start = async (description, task) => {
+  const start = async (description, task, billable) => {
     setSaved(null)
-    const started = await timer.start(project, description, customer, task)
+    const started = await timer.start(project, description, customer, task, billable)
     if (started) setSavedCount((n) => n + 1)
     return started
   }
@@ -47,9 +47,9 @@ function TrackTimeCard({ projects, defaultProjectId, timer, onSaved }) {
     return stopped
   }
 
-  const addEntry = async ({ projectId: entryProjectId, startTime, endTime, description, task }) => {
+  const addEntry = async ({ projectId: entryProjectId, startTime, endTime, description, task, billable }) => {
     const created = await runAdd(
-      () => api.createTimeEntry(entryProjectId, startTime, description, endTime, task),
+      () => api.createTimeEntry(entryProjectId, startTime, description, endTime, task, billable),
       msg`Time entry could not be saved.`
     )
     if (created) {

@@ -148,9 +148,10 @@ export const api = {
   archiveProject: (id) => request(`/projects/${id}/archive`, { method: 'POST' }),
   unarchiveProject: (id) => request(`/projects/${id}/unarchive`, { method: 'POST' }),
 
-  // Time Entries; without endTime, createTimeEntry starts the timer. task: the name that entries of one activity share
-  createTimeEntry: (projectId, startTime, description, endTime, task) =>
-    request('/time-entries', { method: 'POST', body: { projectId, startTime, description, endTime, task } }),
+  // Time Entries; without endTime, createTimeEntry starts the timer. task: the name that entries of one activity share;
+  // billable: false for time that is tracked but not billed (left out: billable)
+  createTimeEntry: (projectId, startTime, description, endTime, task, billable) =>
+    request('/time-entries', { method: 'POST', body: { projectId, startTime, description, endTime, task, ...(billable !== undefined && { billable }) } }),
 
   // Sets the task of several finished entries at once ('' removes it) -> { updated }; 404: an entry is gone, 409: one is running
   setTask: (ids, task) => request('/time-entries/task', { method: 'PATCH', body: { ids, task } }),
@@ -158,7 +159,7 @@ export const api = {
   // The tasks used in a project, the latest first (suggestions for the Task field)
   getTasks: (projectId) => request(`/time-entries/tasks/${projectId}`),
 
-  // changes: { startTime, endTime, projectId, description, task }
+  // changes: { startTime, endTime, projectId, description, task, billable }
   updateTimeEntry: (id, changes) =>
     request(`/time-entries/${id}`, { method: 'PATCH', body: changes }),
 
@@ -179,7 +180,7 @@ export const api = {
   getCustomerBilling: (customerId, { month, year }) =>
     request(`/time-entries/customer/${customerId}/billing?month=${month}&year=${year}&tz=${timeZone()}`),
 
-  // Entries of all customers, one page: filters { q, customerId, projectId, from, to, sort } (YYYY-MM-DD in the
+  // Entries of all customers, one page: filters { q, customerId, projectId, billable ('1' or '0'), from, to, sort } (YYYY-MM-DD in the
   // browser's time zone; empty ones are left out) -> { entries, total, hours, limit, offset }
   searchTimeEntries: (filters, { limit, offset }) => {
     const params = Object.entries({ ...filters, limit, offset })

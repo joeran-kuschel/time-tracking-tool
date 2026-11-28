@@ -299,7 +299,7 @@ describe('Dashboard', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Start' }))
 
     expect(timer.start).toHaveBeenCalledWith(
-      expect.objectContaining({ id: 7, name: 'Website' }), 'Konzept', { id: 1, name: 'Muster GmbH' }, ''
+      expect.objectContaining({ id: 7, name: 'Website' }), 'Konzept', { id: 1, name: 'Muster GmbH' }, '', true
     )
   })
 
@@ -317,7 +317,7 @@ describe('Dashboard', () => {
     await userEvent.type(panel.getByLabelText('Aufgabe (optional)'), 'Fix login')
     await userEvent.click(screen.getByRole('button', { name: 'Start' }))
 
-    expect(timer.start).toHaveBeenCalledWith(expect.objectContaining({ id: 7 }), '', { id: 1, name: 'Muster GmbH' }, 'Fix login')
+    expect(timer.start).toHaveBeenCalledWith(expect.objectContaining({ id: 7 }), '', { id: 1, name: 'Muster GmbH' }, 'Fix login', true)
   })
 
   test('stopping the running timer confirms the saved hours and reloads', async () => {
@@ -350,7 +350,7 @@ describe('Dashboard', () => {
     await userEvent.type(panel.getByLabelText('Ende'), '09:15')
     await userEvent.click(panel.getByRole('button', { name: 'Hinzufügen' }))
 
-    expect(api.createTimeEntry).toHaveBeenCalledWith(8, fromInputs('2026-09-23', '08:00'), '', fromInputs('2026-09-23', '09:15'), '')
+    expect(api.createTimeEntry).toHaveBeenCalledWith(8, fromInputs('2026-09-23', '08:00'), '', fromInputs('2026-09-23', '09:15'), '', true)
     expect(api.getDashboard).toHaveBeenCalledTimes(2)
   })
 
@@ -370,8 +370,37 @@ describe('Dashboard', () => {
 
     await userEvent.click(panel.getByRole('button', { name: 'Hinzufügen' }))
 
-    expect(api.createTimeEntry).toHaveBeenCalledWith(expect.any(Number), fromInputs('2026-09-23', '08:00'), '', fromInputs('2026-09-23', '09:15'), 'Fix login')
+    expect(api.createTimeEntry).toHaveBeenCalledWith(expect.any(Number), fromInputs('2026-09-23', '08:00'), '', fromInputs('2026-09-23', '09:15'), 'Fix login', true)
     await waitFor(() => expect(api.getTasks.mock.calls.length).toBeGreaterThan(callsBefore))
+  })
+
+  test('starts the timer as not billable when the checkbox is ticked', async () => {
+    const timer = stoppedTimer()
+    timer.start.mockResolvedValue({ id: 50 })
+    renderDashboard(timer)
+    await loaded()
+
+    await userEvent.click(within(screen.getByRole('tabpanel', { name: 'Timer' })).getByRole('checkbox', { name: 'Nicht abrechenbar' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Start' }))
+
+    expect(timer.start).toHaveBeenCalledWith(expect.objectContaining({ id: 9 }), '', expect.any(Object), '', false)
+  })
+
+  test('a manual entry sends billable false when Nicht abrechenbar is ticked', async () => {
+    api.createTimeEntry.mockResolvedValue({ id: 60 })
+    renderDashboard()
+    await loaded()
+    await userEvent.click(screen.getByRole('tab', { name: 'Nachtragen' }))
+    const panel = within(screen.getByRole('tabpanel', { name: 'Nachtragen' }))
+    await userEvent.clear(panel.getByLabelText('Datum'))
+    await userEvent.type(panel.getByLabelText('Datum'), '2026-09-23')
+    await userEvent.type(panel.getByLabelText('Start'), '08:00')
+    await userEvent.type(panel.getByLabelText('Ende'), '09:15')
+    await userEvent.click(panel.getByRole('checkbox', { name: 'Nicht abrechenbar' }))
+
+    await userEvent.click(panel.getByRole('button', { name: 'Hinzufügen' }))
+
+    expect(api.createTimeEntry).toHaveBeenCalledWith(expect.any(Number), fromInputs('2026-09-23', '08:00'), '', fromInputs('2026-09-23', '09:15'), '', false)
   })
 
   test('a failing task request shows no error and leaves the Task field working', async () => {

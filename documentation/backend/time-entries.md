@@ -63,6 +63,13 @@ Body: `{ endTime, startTime?, projectId?, description? }`. `endTime` is required
 
 This is a single `UPDATE` (`backend/src/models/TimeEntry.js`, `update(id, { startTime, endTime, projectId, description })`).
 
+## Billable
+
+An entry is **billable** (the default) or not (`time_entries.billable`, migration `024_time_entry_billable.sql`; existing entries stay billable). Not billable is time that is tracked but not billed: internal work, goodwill, rework. The flag is `billable` in the body of `POST /` (when the entry is created or the timer started) and `PATCH /:id` (a stop or an edit): `true` or `false`, anything else answers `400` (*billable must be true or false*). Leaving it out keeps the stored value, or `true` on create. A resumed entry keeps its flag. The search takes `billable=1` or `billable=0` and counts only the matches; its `hours` stay the tracked time.
+
+- **Billed figures:** a not billable entry has `billed_hours` and `billed_amount` of `0.00` (`utils/rounding.js`, whatever the rounding rule says), so every billed figure leaves it out: the month summary, the Dashboard's billing figures, the billable-unit adjustments and the [budget](projects.md#budget). The tracked time stays exact: the entry lists, *This week*, *This month*, the search hours and the Dashboard's *Tracked* chart.
+- **Left out of customer documents:** the monthly report (screen, PDF, CSV, JSON), the list of reports, the all-customers CSV and invoices do not list a not billable entry (`billableOnly` in `utils/billable.js`, applied where each loads its entries); a month with only such entries has no report, and the CSV, PDF and `404` answer *No time entries found…*. The Reports page and the PDF therefore never show a "not billed" line.
+
 ## Task
 
 An entry has an optional **task** (`task`, `VARCHAR(100)`, migration `018_time_entry_task.sql`): the name that entries of one
@@ -125,6 +132,8 @@ existing rows would break it.
 entry.
 
 ## Searching entries
+
+The search also takes `billable` (`1` or `0`, see [Billable](#billable)); anything else answers `400` (*billable must be 1 or 0*).
 
 `GET /api/time-entries/search` returns the entries of **all** customers (running ones included) that match every
 parameter given. All parameters are optional; without any, it returns everything.

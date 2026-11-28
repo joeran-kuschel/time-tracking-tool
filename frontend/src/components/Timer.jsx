@@ -12,13 +12,14 @@ import ErrorMessage from './ErrorMessage'
 // so focus survives starting and stopping. The app announces both (useActiveEntry).
 // bare: without card and "Timer" heading, for a place that already names it (the dashboard's Timer tab).
 // busy: a start or stop is being sent; the button stays focusable but is marked disabled.
-// taskSuggestions: the project's earlier tasks, offered by the Task field; onStart(description, task).
+// taskSuggestions: the project's earlier tasks, offered by the Task field; onStart(description, task, billable).
 // archived: the selected project (or its customer) is archived, so the timer cannot start until it is restored.
 // focusStopRequest: a counter that a page raises after it started the timer from elsewhere (Resume on an entry): the
 // Stop button takes focus once the timer runs, since the button that was clicked is gone or disabled.
 function Timer({ project, activeEntry, onStart, onStop, error, busy = false, bare = false, focusStopRequest = 0, taskSuggestions = [], archived = false }) {
   const [description, setDescription] = useState('')
   const [task, setTask] = useState('')
+  const [notBillable, setNotBillable] = useState(false)
   const { t, i18n } = useLingui()
   const headingId = useId()
   const elapsedTime = useElapsedTime(activeEntry?.start_time)
@@ -38,9 +39,10 @@ function Timer({ project, activeEntry, onStart, onStop, error, busy = false, bar
 
   const handleStart = async () => {
     if (!canStart) return
-    if (await onStart(description, task)) {
+    if (await onStart(description, task, !notBillable)) {
       setDescription('')
       setTask('')
+      setNotBillable(false)
     }
   }
 
@@ -105,6 +107,17 @@ function Timer({ project, activeEntry, onStart, onStop, error, busy = false, bar
           className={`${ui.input} disabled:bg-paper`}
         />
       </div>
+
+      <label className="flex min-h-[2.75rem] items-center gap-2 text-sm font-medium">
+        <input
+          type="checkbox"
+          checked={isRunning ? activeEntry.billable === false : notBillable}
+          onChange={(e) => setNotBillable(e.target.checked)}
+          disabled={isRunning}
+          className="h-5 w-5 accent-accent"
+        />
+        <Trans>Not billable</Trans>
+      </label>
 
       {!isRunning && !canStart && (
         <p id="timer-hint" className="text-sm text-muted">

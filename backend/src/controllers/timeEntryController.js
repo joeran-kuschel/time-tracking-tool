@@ -3,6 +3,7 @@ const Project = require('../models/Project');
 const Settings = require('../models/Settings');
 const { parseEntryFilter } = require('../utils/entryFilter');
 const { parseTask } = require('../utils/tasks');
+const { parseBillable } = require('../utils/billable');
 const { isId } = require('../utils/invoicing');
 const { parsePaging, INVALID_PAGING } = require('../utils/paging');
 const { roundingRuleOf, withBilling, withBilledHours } = require('../utils/rounding');
@@ -38,12 +39,13 @@ exports.create = async (req, res) => {
   try {
     const { projectId, startTime, endTime, description } = req.body;
     const task = parseTask(req.body.task);
+    const billable = parseBillable(req.body.billable);
 
     if (!projectId || !startTime) {
       return res.status(400).json({ error: 'projectId and startTime are required' });
     }
-    if (task.error) {
-      return res.status(400).json({ error: task.error });
+    if (task.error || billable.error) {
+      return res.status(400).json({ error: task.error ?? billable.error });
     }
     if (!isValidTime(startTime) || (endTime && !isValidTime(endTime))) {
       return res.status(400).json({ error: 'startTime and endTime must be valid dates' });
@@ -62,7 +64,7 @@ exports.create = async (req, res) => {
       return res.status(422).json(ARCHIVED);
     }
 
-    const entry = await TimeEntry.create(projectId, toUtc(startTime), endTime ? toUtc(endTime) : null, description, task.value);
+    const entry = await TimeEntry.create(projectId, toUtc(startTime), endTime ? toUtc(endTime) : null, description, task.value, billable.value);
     res.status(201).json(entry);
   } catch (err) {
     if (err.code === UNIQUE_VIOLATION) {
@@ -79,12 +81,13 @@ exports.update = async (req, res) => {
   try {
     const { startTime, endTime, projectId, description } = req.body;
     const task = parseTask(req.body.task);
+    const billable = parseBillable(req.body.billable);
 
     if (!endTime) {
       return res.status(400).json({ error: 'endTime is required' });
     }
-    if (task.error) {
-      return res.status(400).json({ error: task.error });
+    if (task.error || billable.error) {
+      return res.status(400).json({ error: task.error ?? billable.error });
     }
     if (!isValidTime(endTime) || (startTime !== undefined && !isValidTime(startTime))) {
       return res.status(400).json({ error: 'startTime and endTime must be valid dates' });
@@ -119,6 +122,7 @@ exports.update = async (req, res) => {
       projectId,
       description,
       task: task.value,
+      billable: billable.value,
     });
     res.json(updated);
   } catch (err) {

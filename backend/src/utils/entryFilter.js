@@ -25,11 +25,11 @@ function isDate(value) {
 const isId = (value) => typeof value === 'string' && POSITIVE_INTEGER.test(value) && Number(value) <= MAX_ID;
 
 // Reads the filter of the entry search from a query string (all parameters are optional):
-// q (text in the description), customerId, projectId, from and to (YYYY-MM-DD in the browser's time zone, to
-// included), tz (IANA time zone, unknown ones fall back to UTC) and sort (newest or oldest).
+// q (text in the description), customerId, projectId, billable (1 for the billable entries, 0 for the not billable ones),
+// from and to (YYYY-MM-DD in the browser's time zone, to included), tz (IANA time zone, unknown ones fall back to UTC) and sort (newest or oldest).
 // Returns { filter } with from and to as ISO instants (see dayRange in period.js), or { error } for a bad value.
 function parseEntryFilter(query) {
-  const { customerId, projectId, from, to, sort = 'newest' } = Object.fromEntries(
+  const { customerId, projectId, from, to, billable, sort = 'newest' } = Object.fromEntries(
     Object.entries(query).map(([key, value]) => [key, given(value)])
   );
   const q = given(query.q);
@@ -46,6 +46,9 @@ function parseEntryFilter(query) {
   if (from !== undefined && to !== undefined && from > to) {
     return { error: 'from must not be after to' };
   }
+  if (billable !== undefined && !['1', '0'].includes(billable)) {
+    return { error: 'billable must be 1 or 0' };
+  }
   if (!SORTS.includes(sort)) {
     return { error: `sort must be one of: ${SORTS.join(', ')}` };
   }
@@ -56,6 +59,7 @@ function parseEntryFilter(query) {
       customerId: customerId === undefined ? undefined : Number(customerId),
       projectId: projectId === undefined ? undefined : Number(projectId),
       ...dayRange(from, to, parseTimeZone(query.tz)),
+      billable: billable === undefined ? undefined : billable === '1',
       sort,
     },
   };

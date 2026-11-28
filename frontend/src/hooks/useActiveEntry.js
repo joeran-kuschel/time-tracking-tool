@@ -53,9 +53,9 @@ export function useActiveEntry() {
     return undefined
   })
 
-  // task: the name that entries of one activity share (optional)
-  const start = (project, description, customer, task) => begin(
-    () => api.createTimeEntry(project.id, new Date().toISOString(), description, undefined, task),
+  // task: the name that entries of one activity share (optional); billable: false for time that is not billed (billable when left out)
+  const start = (project, description, customer, task, billable) => begin(
+    () => api.createTimeEntry(project.id, new Date().toISOString(), description, undefined, task, billable),
     msg`Timer could not be started.`, project, customer
   )
 

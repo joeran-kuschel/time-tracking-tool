@@ -422,9 +422,9 @@ function TimeTracking({ customers, onCustomersChange, timer, settings }) {
     if (await timer.resume(entry, project, selectedCustomer)) setStopFocusRequest((n) => n + 1)
   }
 
-  const addEntry = async ({ projectId, startTime, endTime, description, task }) => {
+  const addEntry = async ({ projectId, startTime, endTime, description, task, billable }) => {
     const created = await runAdd(
-      () => api.createTimeEntry(projectId, startTime, description, endTime, task),
+      () => api.createTimeEntry(projectId, startTime, description, endTime, task, billable),
       msg`Time entry could not be saved.`
     )
     if (created) {
@@ -638,7 +638,7 @@ function TimeTracking({ customers, onCustomersChange, timer, settings }) {
           <Timer
             project={selectedProject}
             activeEntry={timer.activeEntry}
-            onStart={(description, task) => timer.start(selectedProject, description, selectedCustomer, task)}
+            onStart={(description, task, billable) => timer.start(selectedProject, description, selectedCustomer, task, billable)}
             taskSuggestions={tasksOf(entries, selectedProject?.id)}
             onStop={timer.stop}
             error={timer.error}

@@ -26,3 +26,22 @@ describe('EntryText', () => {
     expect(screen.getByText('nichts')).toBeInTheDocument()
   })
 })
+
+describe('EntryText: time that is not billed', () => {
+  test('says Nicht abrechenbar in words after the text, and only for a not billable entry', () => {
+    const { container, rerender } = render(<EntryText entry={{ task: 'Fix login', description: 'Review', billable: false }} empty="nichts" />)
+    expect(container).toHaveTextContent('Fix login · Review Nicht abrechenbar')
+
+    rerender(<EntryText entry={{ task: 'Fix login', description: 'Review', billable: true }} empty="nichts" />)
+    expect(container).not.toHaveTextContent('Nicht abrechenbar')
+    rerender(<EntryText entry={{ task: 'Fix login', description: 'Review' }} empty="nichts" />)
+    expect(container).not.toHaveTextContent('Nicht abrechenbar')
+  })
+
+  test('shows the words instead of what it is given for an entry without text', () => {
+    const { container } = render(<EntryText entry={{ task: null, description: '', billable: false }} empty="nichts" />)
+
+    expect(container).toHaveTextContent('Nicht abrechenbar')
+    expect(container).not.toHaveTextContent('nichts')
+  })
+})

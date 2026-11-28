@@ -1,9 +1,9 @@
 import { addDays, startOfWeek } from './dashboard'
 import { toDateInput } from './entryTime'
 
-// The filters of the Entries page. Ids are strings (the values of the selects); from and to are local dates
+// The filters of the Entries page. Ids are strings (the values of the selects); billable is '' (all), '1' or '0' (not billable); from and to are local dates
 // (YYYY-MM-DD); preset says which period choice the dates came from.
-export const emptyFilters = { q: '', customerId: '', projectId: '', preset: 'any', from: '', to: '', sort: 'newest' }
+export const emptyFilters = { q: '', customerId: '', projectId: '', billable: '', preset: 'any', from: '', to: '', sort: 'newest' }
 
 export const presets = ['any', 'today', 'thisWeek', 'lastWeek', 'thisMonth', 'lastMonth', 'thisYear', 'custom']
 
@@ -29,8 +29,8 @@ export function periodPreset(preset, now, firstDay = 1) {
 export const openingFilters = (now) => ({ ...emptyFilters, preset: 'thisMonth', ...periodPreset('thisMonth', now) })
 
 // The search parameters of the filters: no empty values, the search text trimmed
-export function toQuery({ q, customerId, projectId, from, to, sort }) {
-  const query = { q: q.trim(), customerId, projectId, from, to, sort }
+export function toQuery({ q, customerId, projectId, billable, from, to, sort }) {
+  const query = { q: q.trim(), customerId, projectId, billable, from, to, sort }
   return Object.fromEntries(Object.entries(query).filter(([, value]) => value !== ''))
 }
 

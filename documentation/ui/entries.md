@@ -20,6 +20,10 @@ The page opens with the **current month** selected. Results load right away and 
 Selects and dates apply at once. If *To* is before *From*, both fields are marked invalid, the message *The end date must
 not be before the start date* appears and no search is sent; the last results stay.
 
+### Billing
+
+**Billing** (German: *Abrechnung*) is a select with **All entries** (the default), **Billable** and **Not billable**; it searches with `billable=1` or `0`, shows as a chip (*Billing: Not billable*) that removes itself, counts as an active filter and is cleared by **Reset**. The total hours of the results are the tracked time, whatever the filter. A not billable result says *Not billable* in its description cell.
+
 ### Collapsing the filters
 
 The filter form is a disclosure: the heading *Filters* (*Filter*) is a button with a chevron that hides and shows the

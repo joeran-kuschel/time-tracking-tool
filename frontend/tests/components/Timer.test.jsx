@@ -21,7 +21,7 @@ describe('Timer', () => {
     await userEvent.type(screen.getByLabelText('Beschreibung (optional)'), 'Konzept')
     await userEvent.click(screen.getByRole('button', { name: 'Start' }))
 
-    expect(onStart).toHaveBeenCalledWith('Konzept', '')
+    expect(onStart).toHaveBeenCalledWith('Konzept', '', true)
     expect(screen.getByLabelText('Beschreibung (optional)')).toHaveValue('')
   })
 
@@ -35,7 +35,7 @@ describe('Timer', () => {
     await userEvent.type(screen.getByLabelText('Beschreibung (optional)'), 'Anruf')
     await userEvent.click(screen.getByRole('button', { name: 'Start' }))
 
-    expect(onStart).toHaveBeenCalledWith('Anruf', 'Fix login')
+    expect(onStart).toHaveBeenCalledWith('Anruf', 'Fix login', true)
     expect(screen.getByLabelText('Aufgabe (optional)')).toHaveValue('')
   })
 
@@ -178,5 +178,45 @@ describe('Timer', () => {
     renderTimer({ activeEntry: running, archived: true })
 
     expect(screen.getByRole('button', { name: 'Stop' })).toBeInTheDocument()
+  })
+})
+
+describe('Timer: time that is not billed', () => {
+  test('starts as billable, and as not billable when the checkbox is ticked, which is then reset', async () => {
+    const onStart = vi.fn().mockResolvedValue({ id: 42 })
+    renderTimer({ onStart })
+    const box = screen.getByRole('checkbox', { name: 'Nicht abrechenbar' })
+    expect(box).not.toBeChecked()
+
+    await userEvent.click(box)
+    await userEvent.click(screen.getByRole('button', { name: 'Start' }))
+
+    expect(onStart).toHaveBeenCalledWith('', '', false)
+    expect(box).not.toBeChecked()
+  })
+
+  test('keeps the choice when the start failed', async () => {
+    const onStart = vi.fn().mockResolvedValue(undefined)
+    renderTimer({ onStart })
+
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Nicht abrechenbar' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Start' }))
+
+    expect(screen.getByRole('checkbox', { name: 'Nicht abrechenbar' })).toBeChecked()
+  })
+
+  test('shows the flag of the running entry, which cannot be changed while it runs', () => {
+    renderTimer({ activeEntry: { ...running, billable: false } })
+
+    const box = screen.getByRole('checkbox', { name: 'Nicht abrechenbar' })
+    expect(box).toBeChecked()
+    expect(box).toBeDisabled()
+  })
+
+  test('a running billable entry shows the box off and has no accessibility violations', async () => {
+    const { container } = renderTimer({ activeEntry: { ...running, billable: true } })
+
+    expect(screen.getByRole('checkbox', { name: 'Nicht abrechenbar' })).not.toBeChecked()
+    expect(await axe(container)).toHaveNoViolations()
   })
 })

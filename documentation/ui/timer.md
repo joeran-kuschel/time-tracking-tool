@@ -16,6 +16,10 @@ The backend also refuses a second running timer on its own, see [Time entries AP
 
 The task and the description are saved when the timer starts and kept when it stops. While the timer runs, the fields show them and can't be edited. A failed start keeps what you typed. The header shows the running task next to the customer. `Timer` makes no request: pages give it the suggestions as `taskSuggestions` (`tasksOf` in `tasks.js` on the Time tracking page, `useTaskSuggestions` on the Dashboard).
 
+## Time that is not billed
+
+The checkbox **Not billable** (German: *Nicht abrechenbar*) under the description starts the timer for time that is tracked but not billed (internal work, goodwill). It is off by default and resets after a start. While the timer runs, the box shows the flag of the running entry and cannot be changed; change it after stopping with **Edit** in the list ([Time tracking](time-tracking.md#time-that-is-not-billed)).
+
 ## Running timer across pages and reloads
 
 - The running timer is loaded from the backend (`GET /api/time-entries/active`), not kept in the browser. It keeps

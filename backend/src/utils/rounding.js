@@ -39,6 +39,8 @@ function roundSeconds(seconds, { minutes, direction }) {
 // a running entry (it counts 0 hours until it is stopped) or one that ends before it starts (it keeps today's
 // behavior, see utils/amounts.js). An entry of 0 minutes stays 0.
 function billedHours(entry, rule) {
+  // Not billable (utils/billable.js): no hours are billed, whatever the rule says
+  if (entry.billable === false) return '0.00';
   if (!rule || !entry.end_time) return null;
   const seconds = Math.round((new Date(entry.end_time) - new Date(entry.start_time)) / 1000);
   if (!Number.isFinite(seconds) || seconds < 0) return null;
@@ -50,7 +52,7 @@ function billedHours(entry, rule) {
 // rule (a customer can have its own rule or none, see ruleOfEntry). Entries are returned as they are when no rule applies to
 // any of them.
 function withBilledHours(entries, globalRule) {
-  if (!globalRule && !entries.some((entry) => entry.customer_rounding_minutes != null)) return entries;
+  if (!globalRule && !entries.some((entry) => entry.customer_rounding_minutes != null || entry.billable === false)) return entries;
   return entries.map((entry) => ({ ...entry, billed_hours: billedHours(entry, ruleOfEntry(entry, globalRule)) }));
 }
 

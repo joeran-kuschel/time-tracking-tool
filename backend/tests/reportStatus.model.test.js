@@ -90,3 +90,30 @@ describe('ReportStatus', () => {
     expect((await mockPool.query('SELECT * FROM report_status')).rows).toEqual([]);
   });
 });
+
+describe('ReportStatus.forMonth and time that is not billed', () => {
+  const range = { from: '2026-08-01T00:00:00.000Z', to: '2026-09-01T00:00:00.000Z' };
+
+  beforeEach(() => {
+    mockPool = createTestPool();
+  });
+
+  test('lists a customer with only not billable entries in the month no more: it has no report', async () => {
+    const billed = await customerWithEntry('Berechnet', '2026-08-10T08:00:00Z');
+    const free = await customerWithEntry('Intern', '2026-08-11T08:00:00Z');
+    await mockPool.query('UPDATE time_entries SET billable = FALSE WHERE project_id IN (SELECT id FROM projects WHERE customer_id = $1)', [free]);
+
+    const rows = await ReportStatus.forMonth(2026, 8, range);
+
+    expect(rows.map((row) => row.customer_id)).toEqual([billed]);
+  });
+
+  test('lists a customer with a billable and a not billable entry once', async () => {
+    const customer = await customerWithEntry('Gemischt', '2026-08-10T08:00:00Z');
+    const project = (await mockPool.query('SELECT id FROM projects WHERE customer_id = $1', [customer])).rows[0].id;
+    await mockPool.query('INSERT INTO time_entries (project_id, start_time, end_time, billable) VALUES ($1, $2, $2, FALSE)', [project, '2026-08-12T08:00:00Z']);
+
+    expect((await ReportStatus.forMonth(2026, 8, range)).map((row) => row.customer_id)).toEqual([customer]);
+  });
+});
+

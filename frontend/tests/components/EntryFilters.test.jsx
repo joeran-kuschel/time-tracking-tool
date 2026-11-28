@@ -331,3 +331,33 @@ describe('EntryFilters', () => {
     })
   })
 })
+
+describe('EntryFilters: the billing filter', () => {
+  test('has a select Abrechnung with all, billable and not billable entries, starting with all', async () => {
+    const { container } = render(<Harness />)
+    const select = screen.getByRole('combobox', { name: 'Abrechnung' })
+
+    expect(within(select).getAllByRole('option').map((o) => o.textContent)).toEqual(['Alle Einträge', 'Abrechenbar', 'Nicht abrechenbar'])
+    expect(select).toHaveValue('')
+    expect(await axe(container)).toHaveNoViolations()
+  })
+
+  test('sets the filter, shows it as a chip that removes it', async () => {
+    render(<Harness />)
+
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Abrechnung' }), 'Nicht abrechenbar')
+
+    const chip = within(screen.getByRole('list', { name: 'Aktive Filter' })).getByRole('button', { name: /Abrechnung: Nicht abrechenbar/ })
+    await userEvent.click(chip)
+    expect(screen.getByRole('combobox', { name: 'Abrechnung' })).toHaveValue('')
+  })
+
+  test('counts as an active filter and is cleared by Reset', async () => {
+    render(<Harness initial={{ ...openingFilters(new Date(2026, 8, 23)), billable: '1' }} />)
+
+    expect(screen.getByRole('button', { name: /Abrechnung: Abrechenbar/ })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Filter zurücksetzen' }))
+
+    expect(screen.getByRole('combobox', { name: 'Abrechnung' })).toHaveValue('')
+  })
+})

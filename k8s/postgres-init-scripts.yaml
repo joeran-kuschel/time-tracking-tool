@@ -286,6 +286,11 @@ data:
     ALTER TABLE projects ADD CONSTRAINT projects_budget_amount_check CHECK (budget_amount > 0);
     ALTER TABLE projects DROP CONSTRAINT IF EXISTS projects_budget_one_check;
     ALTER TABLE projects ADD CONSTRAINT projects_budget_one_check CHECK (budget_hours IS NULL OR budget_amount IS NULL);
+  024_time_entry_billable.sql: |
+    -- Billable and non-billable entries (#11): billable is TRUE for time that is billed (the default, so every existing entry
+    -- stays billable) and FALSE for time that is tracked but not billed (internal work, goodwill). A non-billable entry counts
+    -- 0 in every billed figure (reports, amounts, invoices, the Dashboard's billing, budgets) and is left out of the reports.
+    ALTER TABLE time_entries ADD COLUMN IF NOT EXISTS billable BOOLEAN NOT NULL DEFAULT TRUE;
 kind: ConfigMap
 metadata:
   name: postgres-init-scripts

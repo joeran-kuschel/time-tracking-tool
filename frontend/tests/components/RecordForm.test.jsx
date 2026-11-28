@@ -157,3 +157,31 @@ describe('RecordForm', () => {
     expect(await axe(container)).toHaveNoViolations()
   })
 })
+
+describe('RecordForm: a checkbox field', () => {
+  const withBox = [{ name: 'name', label: 'Name' }, { name: 'free', label: 'Nicht abrechenbar', type: 'checkbox' }]
+
+  test('has a visible label, starts from its value, and submits a boolean', async () => {
+    const onSubmit = vi.fn().mockResolvedValue({ id: 1 })
+    render(<RecordForm fields={withBox} initialValues={{ name: 'x', free: false }} submitLabel="Speichern" onSubmit={onSubmit} onCancel={vi.fn()} />)
+    const box = screen.getByRole('checkbox', { name: 'Nicht abrechenbar' })
+    expect(box).not.toBeChecked()
+
+    await userEvent.click(box)
+    await userEvent.click(screen.getByRole('button', { name: 'Speichern' }))
+
+    expect(onSubmit).toHaveBeenCalledWith({ name: 'x', free: true })
+  })
+
+  test('is switched with the keyboard and has no accessibility violations', async () => {
+    const { container } = render(<RecordForm fields={withBox} initialValues={{ name: '', free: true }} submitLabel="Speichern" onSubmit={vi.fn()} />)
+    const box = screen.getByRole('checkbox', { name: 'Nicht abrechenbar' })
+    expect(box).toBeChecked()
+
+    box.focus()
+    await userEvent.keyboard(' ')
+
+    expect(box).not.toBeChecked()
+    expect(await axe(container)).toHaveNoViolations()
+  })
+})
