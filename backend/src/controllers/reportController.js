@@ -83,7 +83,7 @@ async function loadReport(req, res) {
   }
 
   const [stored, { rounding, billableUnit, showRoundingNote, sender }] = await Promise.all([
-    TimeEntry.getByCustomerIdInRange(customerId, period.range),
+    TimeEntry.getByCustomerIdInRange(customerId, period.range, period.timeZone),
     roundingSettings(),
   ]);
   if (stored.length === 0) {
@@ -197,7 +197,7 @@ exports.getMonthlyReport = async (req, res) => {
 
     const { month, year } = period;
     const [stored, status, settings, customer] = await Promise.all([
-      TimeEntry.getByCustomerIdInRange(customerId, period.range),
+      TimeEntry.getByCustomerIdInRange(customerId, period.range, period.timeZone),
       ReportStatus.get(customerId, year, month),
       roundingSettings(),
       Customer.getById(customerId),

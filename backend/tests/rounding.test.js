@@ -266,7 +266,7 @@ describe('withBilling for the steps of 5, 10 and 60 minutes', () => {
       const report = reportAmounts(withBilledHours(entries, rule));
 
       expect([rule, decimal(cents)]).toEqual([rule, decimal(report.totalCents)]);
-      expect([rule, minutes]).toEqual([rule, report.projects[0].minutes]);
+      expect([rule, minutes]).toEqual([rule, report.projects.reduce((sum, project) => sum + project.minutes, 0)]);
     }
   });
 

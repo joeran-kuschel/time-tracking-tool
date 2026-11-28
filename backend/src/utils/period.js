@@ -67,4 +67,7 @@ function dayRange(from, to, timeZone) {
   return { from: bound(from, 0), to: bound(to, 1) };
 }
 
-module.exports = { parseMonth, previousMonth, nextMonth, parseTimeZone, monthRange, dayRange };
+// The month of `now` in UTC as 'YYYY-MM'. Rates start at the beginning of a month (see models/ProjectRate.js).
+const currentMonth = (now = new Date()) => now.toISOString().slice(0, 7);
+
+module.exports = { parseMonth, previousMonth, nextMonth, parseTimeZone, monthRange, dayRange, currentMonth };

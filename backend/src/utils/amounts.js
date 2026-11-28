@@ -23,7 +23,8 @@ function rateCentsOf(entry) {
 const entryCents = (entry) => Math.round((minutesOf(entry) * rateCentsOf(entry)) / 60);
 
 // { entryCents: number[] (in the order of the entries), projects, totalCents }
-// projects are in the order of their first entry: { projectId, name, minutes, rateCents, cents, adjustmentMinutes,
+// projects are in the order of their first entry, one for each project and rate (a project has one rate in each month, see
+// utils/rates.js, so a report has one line per project; a period over a rate change has one line for each rate): { projectId, name, minutes, rateCents, cents, adjustmentMinutes,
 // adjustmentCents }. Without a billable unit, minutes and cents are the sums of the project's entries and there is no
 // adjustment. With a unit in minutes (utils/billableUnit.js) the project's minutes are rounded up to it, its cents are the
 // billed minutes x the rate (rounded to cents), and the adjustment is the difference to the entries (what the report shows
@@ -31,7 +32,7 @@ const entryCents = (entry) => Math.round((minutesOf(entry) * rateCentsOf(entry))
 function reportAmounts(entries, unitMinutes = 0) {
   const projects = new Map();
   const cents = entries.map((entry) => {
-    const key = entry.project_id ?? entry.project_name;
+    const key = `${entry.project_id ?? entry.project_name}|${rateCentsOf(entry)}`;
     if (!projects.has(key)) {
       projects.set(key, { projectId: entry.project_id, name: entry.project_name, minutes: 0, rateCents: rateCentsOf(entry), cents: 0 });
     }

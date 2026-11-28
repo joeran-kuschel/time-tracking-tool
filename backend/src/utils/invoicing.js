@@ -67,7 +67,7 @@ function projectLines(entries, unit, timeZone) {
   const lines = new Map();
   for (const monthEntries of months.values()) {
     for (const project of reportAmounts(monthEntries, unit).projects) {
-      const key = project.projectId ?? project.name;
+      const key = `${project.projectId ?? project.name}|${project.rateCents}`;
       const line = lines.get(key) ?? { ...project, minutes: 0 };
       line.minutes += project.minutes;
       lines.set(key, line);
@@ -77,13 +77,13 @@ function projectLines(entries, unit, timeZone) {
 }
 
 // The lines and totals of an invoice from the entries of its period (with billed_hours when a rounding rule applies).
-// One line per project, by name; a project without any counted time is left out. Each line is { projectId, name, minutes,
+// One line per project and rate (a rate change inside the period gives a project two lines), by name; a project without any counted time is left out. Each line is { projectId, name, minutes,
 // rateCents, cents }, and the net is the sum of the lines, so the printed numbers add up exactly (utils/amounts.js).
 // unit: the billable unit in minutes (0 for none, see projectLines); timeZone: where the months of the period begin.
 function buildInvoice(entries, { vatMode, vatRate, unit = 0, timeZone = 'UTC' }) {
   const lines = projectLines(entries, unit, timeZone)
     .filter((project) => project.minutes > 0)
-    .sort((a, b) => a.name.localeCompare(b.name, 'en') || a.projectId - b.projectId);
+    .sort((a, b) => a.name.localeCompare(b.name, 'en') || a.projectId - b.projectId || a.rateCents - b.rateCents);
   const netCents = lines.reduce((sum, line) => sum + line.cents, 0);
   const vatCents = vatCentsOf(netCents, { vatMode, vatRate });
   return { lines, netCents, vatCents, grossCents: netCents + vatCents };

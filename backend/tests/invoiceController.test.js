@@ -90,7 +90,7 @@ describe('preview', () => {
   test('asks the entries of the days in the time zone, and for the counter of the year of the invoice date', async () => {
     await call(controller.preview, { body: BODY });
 
-    expect(TimeEntry.getByCustomerIdInRange).toHaveBeenCalledWith(3, { from: '2026-01-31T23:00:00.000Z', to: '2026-02-28T23:00:00.000Z' });
+    expect(TimeEntry.getByCustomerIdInRange).toHaveBeenCalledWith(3, { from: '2026-01-31T23:00:00.000Z', to: '2026-02-28T23:00:00.000Z' }, 'Europe/Berlin');
     expect(InvoiceCounter.next).toHaveBeenCalledWith(2026);
   });
 

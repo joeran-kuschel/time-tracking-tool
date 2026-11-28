@@ -43,7 +43,7 @@ describe('api', () => {
   test('sends GET requests without a body', async () => {
     const fetch = mockFetch(200, [])
     await api.getCustomerTimeEntries(3)
-    expect(fetch.mock.calls[0][0]).toMatch(/\/time-entries\/customer\/3$/)
+    expect(fetch.mock.calls[0][0]).toMatch(/\/time-entries\/customer\/3\?tz=Europe%2FBerlin$/)
     expect(fetch.mock.calls[0][1]).toEqual({ credentials: 'include', method: 'GET' })
   })
 
@@ -78,6 +78,10 @@ describe('api', () => {
     ['updateCustomer', [1, 'Neu', 'a@b.de', { roundingMinutes: 15, roundingDirection: 'up', reportLanguage: 'de' }], '/customers/1', 'PUT', { name: 'Neu', email: 'a@b.de', roundingMinutes: 15, roundingDirection: 'up', reportLanguage: 'de' }],
     ['deleteCustomer', [1], '/customers/1', 'DELETE', undefined],
     ['updateProject', [3, 'Web', 80], '/projects/3', 'PUT', { name: 'Web', hourlyRate: 80 }],
+    ['updateProject', [3, 'Web', 95, '2026-11'], '/projects/3', 'PUT', { name: 'Web', hourlyRate: 95, validFrom: '2026-11' }],
+    ['updateProject', [3, 'Web', 95, ''], '/projects/3', 'PUT', { name: 'Web', hourlyRate: 95 }],
+    ['updateProject', [3, 'Web', 95, undefined], '/projects/3', 'PUT', { name: 'Web', hourlyRate: 95 }],
+    ['getProjectRates', [3], '/projects/3/rates', 'GET', undefined],
     ['deleteProject', [3], '/projects/3', 'DELETE', undefined],
     ['updateTimeEntry', [5, { endTime: 'e', startTime: 's' }], '/time-entries/5', 'PATCH', { endTime: 'e', startTime: 's' }],
     ['deleteTimeEntry', [5], '/time-entries/5', 'DELETE', undefined],

@@ -34,7 +34,7 @@ describe('dashboardController.get', () => {
 
     await controller.get({ query }, res);
 
-    expect(TimeEntry.getInRange).toHaveBeenCalledWith(query.from, query.to);
+    expect(TimeEntry.getInRange).toHaveBeenCalledWith(query.from, query.to, 'UTC');
     expect(TimeEntry.getRecent).toHaveBeenCalledWith(5);
     expect(ReportStatus.forMonth).toHaveBeenCalledWith(2026, 8, { from: '2026-08-01T00:00:00.000Z', to: '2026-09-01T00:00:00.000Z' });
     expect(res.json).toHaveBeenCalledWith({
@@ -43,6 +43,14 @@ describe('dashboardController.get', () => {
       projects: [{ id: 3 }],
       adjustments: [], lastMonthReports: { month: 8, year: 2026, reports: [{ customer_id: 4, status: 'sent' }] },
     });
+  });
+
+  test('prices the entries in the browser\'s time zone (the month of a rate), UTC for an unknown one', async () => {
+    await controller.get({ query: { ...query, tz: 'Europe/Berlin' } }, mockResponse());
+    await controller.get({ query: { ...query, tz: 'Not/AZone' } }, mockResponse());
+
+    expect(TimeEntry.getInRange).toHaveBeenNthCalledWith(1, query.from, query.to, 'Europe/Berlin');
+    expect(TimeEntry.getInRange).toHaveBeenNthCalledWith(2, query.from, query.to, 'UTC');
   });
 
   test('takes December of the year before for January', async () => {

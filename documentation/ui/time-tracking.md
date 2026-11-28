@@ -58,9 +58,10 @@ screens the sidebar sits above the main area (see [Design](design.md)).
 - Selecting a project narrows the entries to it and lets the timer start for it. Selecting it again, or **All
   projects**, shows all projects again. After adding, editing or deleting a project, the selection stays if the
   project still exists.
-- **Edit** (name, hourly rate) and **Delete** (with its time entries) appear at the end of the row for the selected
+- **Edit** (name, hourly rate, **A changed rate applies from**) and **Delete** (with its time entries) appear at the end of the row for the selected
   project and work like for customers. After deleting, focus moves to the project row.
 - **Archive** works for the selected project like for customers ([Archiving](#archiving)).
+- **Rate history** (German: *Satzverlauf*): a rate applies from a **month**, so raising it does not change the amounts of earlier reports. In the edit form, **A changed rate applies from** (German: *Ein geänderter Satz gilt ab*) is a select of months, a year back and a year ahead, and starts with the current month; it is used only when you change the **Hourly rate**. Saving adds the rate from that month on; the months before keep theirs, and a rate that starts later (set earlier) stays as it is, so a rate chosen for an earlier month does not become the current one. A project whose rate changed has a collapsed **Rate history** (a native disclosure, opened with Enter or Space) below its name, which lists (*From December 2026: €100.00/h*, *Before November 2026: €95.00/h*, newest first). Entries are priced with the rate of the month they start in, in your time zone, so the reports, the Dashboard, the month summary and the invoices agree. An invoice over a period with a rate change has one line for each rate. Details: [Projects API](../backend/projects.md#rate-history).
 - **New project** (dashed button at the end of the row) opens a dialog with name and hourly rate. The rate starts with the
   **Default hourly rate for new projects** of the [Settings](settings.md) if there is one (empty otherwise) and stays
   editable; the default is read each time the dialog opens and is not stored on the project until it is saved. The new project is

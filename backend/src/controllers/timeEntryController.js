@@ -180,11 +180,11 @@ exports.getByProjectId = async (req, res) => {
   }
 };
 
-// The customer's entries. With a rounding rule (settings) each one also has billed_hours, billed_amount and billed_rule
+// The customer's entries, priced by the rate history (query tz: the browser's time zone, which sets the month of an entry). With a rounding rule (settings) each one also has billed_hours, billed_amount and billed_rule
 // for the month summary and its note; the entries themselves stay exact (utils/rounding.js).
 exports.getByCustomerId = async (req, res) => {
   try {
-    const [entries, settings] = await Promise.all([TimeEntry.getByCustomerId(req.params.customerId), Settings.get()]);
+    const [entries, settings] = await Promise.all([TimeEntry.getByCustomerId(req.params.customerId, parseTimeZone(req.query.tz)), Settings.get()]);
     res.json(withBilledUnit(withBilling(entries, roundingRuleOf(settings)), settings.billableUnitMinutes));
   } catch (err) {
     console.error(err);
@@ -200,12 +200,13 @@ exports.getBilling = async (req, res) => {
   try {
     const { customerId } = req.params;
     const period = parseMonth(req.query.month, req.query.year);
+    const timeZone = parseTimeZone(req.query.tz);
     if (!isId(customerId) || !period) {
       return res.status(400).json({ error: 'A customer, month and year are required' });
     }
     const [customer, stored, settings] = await Promise.all([
       Customer.getById(customerId),
-      TimeEntry.getByCustomerIdInRange(customerId, monthRange(period, parseTimeZone(req.query.tz))),
+      TimeEntry.getByCustomerIdInRange(customerId, monthRange(period, timeZone), timeZone),
       Settings.get(),
     ]);
     if (!customer) {

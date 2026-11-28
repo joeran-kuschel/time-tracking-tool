@@ -1,10 +1,13 @@
 jest.mock('../src/models/Customer');
 jest.mock('../src/models/Project');
 jest.mock('../src/models/TimeEntry');
+jest.mock('../src/models/ProjectRate');
 
 const Customer = require('../src/models/Customer');
 const Project = require('../src/models/Project');
 const TimeEntry = require('../src/models/TimeEntry');
+const ProjectRate = require('../src/models/ProjectRate');
+const { currentMonth } = require('../src/utils/period');
 const customers = require('../src/controllers/customerController');
 const projects = require('../src/controllers/projectController');
 
@@ -292,7 +295,7 @@ describe('projectController', () => {
   test('update passes a missing rate on, so the stored one is kept', async () => {
     Project.update.mockResolvedValue({ id: 3 });
     await call(projects.update, { params: { id: '3' }, body: { name: 'Web' } });
-    expect(Project.update).toHaveBeenCalledWith('3', 'Web', undefined);
+    expect(Project.update).toHaveBeenCalledWith('3', 'Web', undefined, expect.stringMatching(/^\d{4}-\d{2}-01$/));
   });
 
   test('update answers 404 for an unknown project', async () => {
@@ -313,5 +316,112 @@ describe('projectController', () => {
     Project.delete.mockResolvedValue(undefined);
     const res = await call(projects.delete, { params: { id: '9' } });
     expect(res.status).toHaveBeenCalledWith(404);
+  });
+});
+
+describe('projectController: the month a changed rate applies from', () => {
+  const update = (body) => call(projects.update, { params: { id: '3' }, body: { name: 'Web', hourlyRate: 95, ...body } });
+
+  beforeEach(() => {
+    Project.update.mockResolvedValue({ id: 3 });
+  });
+
+  test('is the current month without a validFrom (also null)', async () => {
+    await update({});
+    await update({ validFrom: null });
+
+    expect(Project.update).toHaveBeenNthCalledWith(1, '3', 'Web', 95, `${currentMonth()}-01`);
+    expect(Project.update).toHaveBeenNthCalledWith(2, '3', 'Web', 95, `${currentMonth()}-01`);
+  });
+
+  test.each([['2026-11', '2026-11-01'], ['2027-01', '2027-01-01'], ['2026-12', '2026-12-01']])(
+    'takes the month %s and passes %s on',
+    async (validFrom, month) => {
+      const res = await update({ validFrom });
+
+      expect(Project.update).toHaveBeenCalledWith('3', 'Web', 95, month);
+      expect(res.status).not.toHaveBeenCalled();
+    }
+  );
+
+  test.each([
+    ['2026-11-01'], ['2026-13'], ['2026-00'], ['1969-12'], ['1970-01'], ['2101-01'], ['2026-1'], ['26-11'], [' 2026-11'], ['2026-11 '], ['november'], [''],
+    [202611], [true], [{}], [['2026-11']], [0],
+  ])('answers 400 for validFrom %j and changes nothing', async (validFrom) => {
+    const res = await update({ validFrom });
+
+    expect(res.status).toHaveBeenCalledWith(400);
+    expect(res.json).toHaveBeenCalledWith({ error: 'validFrom must be a month as YYYY-MM' });
+    expect(Project.update).not.toHaveBeenCalled();
+  });
+
+  test('a rename without a rate still passes the month on', async () => {
+    await call(projects.update, { params: { id: '3' }, body: { name: 'Neu', validFrom: '2026-05' } });
+
+    expect(Project.update).toHaveBeenCalledWith('3', 'Neu', undefined, '2026-05-01');
+  });
+
+  test('the name and the rate are checked before the month', async () => {
+    const noName = await call(projects.update, { params: { id: '3' }, body: { name: '', validFrom: 'x' } });
+    const badRate = await update({ hourlyRate: -1, validFrom: 'x' });
+
+    expect(noName.json).toHaveBeenCalledWith({ error: 'Name is required' });
+    expect(badRate.json).toHaveBeenCalledWith({ error: 'hourlyRate must be a number of at least 0' });
+  });
+
+  test('answers 500 when the database fails', async () => {
+    jest.spyOn(console, 'error').mockImplementation(() => {});
+    Project.update.mockRejectedValue(new Error('db down'));
+
+    const res = await update({ validFrom: '2026-05' });
+
+    expect(res.status).toHaveBeenCalledWith(500);
+    console.error.mockRestore();
+  });
+});
+
+describe('projectController.getRates', () => {
+  test('answers the history newest first as validFrom and hourlyRate', async () => {
+    Project.getById.mockResolvedValue({ id: 3 });
+    ProjectRate.forProject.mockResolvedValue([
+      { project_id: 3, valid_from: '2026-11-01', hourly_rate: '95.00' },
+      { project_id: 3, valid_from: '1970-01-01', hourly_rate: '80.00' },
+    ]);
+
+    const res = await call(projects.getRates, { params: { id: '3' } });
+
+    expect(ProjectRate.forProject).toHaveBeenCalledWith('3');
+    expect(res.json).toHaveBeenCalledWith([
+      { validFrom: '2026-11-01', hourlyRate: '95.00' },
+      { validFrom: '1970-01-01', hourlyRate: '80.00' },
+    ]);
+  });
+
+  test.each([['abc'], ['1e0'], ['-1'], ['99999999999'], ['1.5']])('answers 404 for the id %p without a lookup', async (id) => {
+    const res = await call(projects.getRates, { params: { id } });
+
+    expect(res.status).toHaveBeenCalledWith(404);
+    expect(Project.getById).not.toHaveBeenCalled();
+    expect(ProjectRate.forProject).not.toHaveBeenCalled();
+  });
+
+  test('answers 404 for a project that does not exist', async () => {
+    Project.getById.mockResolvedValue(undefined);
+
+    const res = await call(projects.getRates, { params: { id: '9' } });
+
+    expect(res.status).toHaveBeenCalledWith(404);
+    expect(res.json).toHaveBeenCalledWith({ error: 'Project not found' });
+  });
+
+  test('answers 500 when the database fails', async () => {
+    jest.spyOn(console, 'error').mockImplementation(() => {});
+    Project.getById.mockResolvedValue({ id: 3 });
+    ProjectRate.forProject.mockRejectedValue(new Error('db down'));
+
+    const res = await call(projects.getRates, { params: { id: '3' } });
+
+    expect(res.status).toHaveBeenCalledWith(500);
+    console.error.mockRestore();
   });
 });
