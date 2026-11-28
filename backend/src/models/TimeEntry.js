@@ -166,6 +166,12 @@ class TimeEntry {
     return result.rows[0];
   }
 
+  // The start times of a project's entries from `from` (an ISO string) on, for the months a changed rate reaches (utils/rateImpact.js)
+  static async startTimesOfProject(projectId, from) {
+    const result = await pool.query('SELECT start_time FROM time_entries WHERE project_id = $1 AND start_time >= $2', [projectId, from]);
+    return result.rows.map((row) => row.start_time);
+  }
+
   // A customer's entries that start in [from, to) (ISO strings, see monthRange in utils/period.js), newest first
   static async getByCustomerIdInRange(customerId, { from, to }, timeZone) {
     const result = await pool.query(

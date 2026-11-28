@@ -1,5 +1,5 @@
 import { useState, useEffect, useId, useRef } from 'react'
-import { useLocation, useNavigate, useParams } from 'react-router'
+import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { PlusIcon } from '@heroicons/react/24/outline'
 import { msg } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
@@ -10,7 +10,7 @@ import MissingRecord from '../components/MissingRecord'
 import Timer from '../components/Timer'
 import MonthSummary from '../components/MonthSummary'
 import { roundingOfEntries } from '../rounding'
-import { monthValue, rateMonthOptions } from '../rates'
+import { monthValue, rateMonthLabel, rateMonthOptions } from '../rates'
 import RateHistory from '../components/RateHistory'
 import { GLOBAL_UNIT, billableUnitFieldOf, billableUnitOptions, billableUnitValueOf, ownBillableUnitLabel } from '../customerBillableUnit'
 import { GLOBAL_ROUNDING, ownRoundingLabel, roundingFieldsOf, roundingOptions, roundingValueOf } from '../customerRounding'
@@ -25,7 +25,7 @@ import { useBulkTask } from '../hooks/useBulkTask'
 import Modal from '../components/Modal'
 import { formatRate } from '../format'
 import { isArchived, projectIsArchived, withCustomerArchive } from '../archive'
-import { idFromParam, trackingPath } from '../routes'
+import { idFromParam, reportPath, trackingPath } from '../routes'
 import { ui } from '../ui'
 import { cleanText, lineCount } from '../text'
 
@@ -67,6 +67,8 @@ function TimeTracking({ customers, onCustomersChange, timer, settings }) {
   const [billing, setBilling] = useState(NO_BILLING)
   // The rate history of the selected project, newest first (shown when it has changed)
   const [rates, setRates] = useState([])
+  // The reports already sent that a changed rate reaches, from the last save: [{ year, month }]
+  const [sentReports, setSentReports] = useState([])
   // The open add dialog: 'customer', 'project', 'entry' or null
   const [dialog, setDialog] = useState(null)
   const [runAdd, addError, clearAddError] = useAction()
@@ -130,6 +132,7 @@ function TimeTracking({ customers, onCustomersChange, timer, settings }) {
     // Nothing of the previous customer stays, so Start waits for this customer's projects
     setEntries([])
     setBilling(NO_BILLING)
+    setSentReports([])
     setProjects([])
     setProjectsOf(null)
     if (selectedCustomerId) {
@@ -200,6 +203,7 @@ function TimeTracking({ customers, onCustomersChange, timer, settings }) {
   useEffect(() => {
     shownProjectId.current = selectedProjectId
     setRates([])
+    setSentReports([])
     if (selectedProjectId && projects.some((p) => p.id === selectedProjectId)) loadRates(selectedProjectId)
   }, [selectedProjectId, projectsOf])
 
@@ -348,6 +352,7 @@ function TimeTracking({ customers, onCustomersChange, timer, settings }) {
 
   const updateProject = async (project, { name, hourlyRate, validFrom }) => {
     const saved = await api.updateProject(project.id, name.trim(), toRate(hourlyRate), validFrom)
+    setSentReports(saved?.sentReports ?? [])
     // The entries carry the rate of their month, so a changed rate needs them (and the month summary) again
     await Promise.all([loadProjects(selectedCustomerId), loadRates(project.id), refreshEntries()])
     return saved
@@ -528,6 +533,23 @@ function TimeTracking({ customers, onCustomersChange, timer, settings }) {
               projectFilter(null)
             )}
             {selectedProject && <RateHistory rates={rates} />}
+            {/* A live region that is always there, so the notice is announced when it appears (aria-live, not role="status": the page has one for the timer) */}
+            <div aria-live="polite">
+              {sentReports.length > 0 && (
+                <div className="rounded-lg border border-line-strong bg-paper p-4 text-sm">
+                  <p className="font-medium"><Trans>Already sent reports now show different amounts:</Trans></p>
+                  <ul className="mt-1 list-disc pl-5">
+                    {sentReports.map(({ year, month }) => (
+                      <li key={`${year}-${month}`}>
+                        <Link to={reportPath(selectedCustomerId, year, month)} className="font-medium text-accent underline underline-offset-2 hover:text-accent-dark">
+                          {rateMonthLabel(i18n, `${year}-${month}`)}
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </div>
             {projectMissing && (
               <MissingRecord
                 message={t`This project does not exist (any more).`}

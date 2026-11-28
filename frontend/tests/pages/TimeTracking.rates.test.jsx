@@ -249,3 +249,149 @@ describe('the rate history on the Time tracking page', () => {
     expect(await axe(document.body)).toHaveNoViolations()
   })
 })
+
+describe('the notice about already sent reports on the Time tracking page', () => {
+  const notice = 'Bereits versendete Berichte zeigen jetzt andere Beträge:'
+  const withSent = (sentReports) => api.updateProject.mockResolvedValue({ ...website, hourly_rate: '95.00', ...(sentReports && { sentReports }) })
+  const saveRaisedRate = async (rateValue = '95') => {
+    const form = within(await editProject())
+    const rate = form.getByRole('spinbutton', { name: 'Stundensatz (€)' })
+    await userEvent.clear(rate)
+    await userEvent.type(rate, rateValue)
+    await userEvent.click(screen.getByRole('button', { name: 'Speichern' }))
+  }
+  // The live region is the one with aria-live="polite" that holds the notice; the page has others (the timer)
+  const liveRegion = () => document.querySelector('[aria-live="polite"]:not([role])')
+
+  test('is not there after saving a rate when the answer has no sentReports', async () => {
+    withSent(null)
+    renderAt('/time-tracking/1/7')
+
+    await saveRaisedRate()
+
+    await waitFor(() => expect(api.updateProject).toHaveBeenCalled())
+    await waitFor(() => expect(screen.queryByRole('group', { name: 'Projekt bearbeiten' })).not.toBeInTheDocument())
+    expect(screen.queryByText(notice)).not.toBeInTheDocument()
+  })
+
+  test('is not there for an empty sentReports list', async () => {
+    withSent([])
+    renderAt('/time-tracking/1/7')
+
+    await saveRaisedRate()
+
+    await waitFor(() => expect(screen.queryByRole('group', { name: 'Projekt bearbeiten' })).not.toBeInTheDocument())
+    expect(screen.queryByText(notice)).not.toBeInTheDocument()
+  })
+
+  test('names the months as links to their reports after saving a changed rate', async () => {
+    withSent([{ year: 2026, month: 9 }, { year: 2026, month: 10 }, { year: 2027, month: 1 }])
+    renderAt('/time-tracking/1/7')
+
+    await saveRaisedRate()
+
+    expect(await screen.findByText(notice)).toBeInTheDocument()
+    const links = within(screen.getByText(notice).closest('div')).getAllByRole('link')
+    expect(links.map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
+      ['September 2026', '/reports/1/2026-09'],
+      ['Oktober 2026', '/reports/1/2026-10'],
+      ['Januar 2027', '/reports/1/2027-01'],
+    ])
+  })
+
+  test('is in English with English month names after a language switch', async () => {
+    withSent([{ year: 2026, month: 10 }])
+    renderAt('/time-tracking/1/7')
+    await saveRaisedRate()
+    await screen.findByText(notice)
+
+    await switchLocale('en')
+
+    expect(await screen.findByText('Already sent reports now show different amounts:')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'October 2026' })).toHaveAttribute('href', '/reports/1/2026-10')
+  })
+
+  test('the live region is there before the notice appears, and the notice appears inside it', async () => {
+    withSent([{ year: 2026, month: 10 }])
+    renderAt('/time-tracking/1/7')
+    await screen.findByRole('button', { name: 'Website bearbeiten' })
+    const region = liveRegion()
+    expect(region).toBeInTheDocument()
+    expect(region).toBeEmptyDOMElement()
+
+    await saveRaisedRate()
+
+    await screen.findByText(notice)
+    expect(liveRegion()).toBe(region)
+    expect(region).toHaveTextContent(notice)
+  })
+
+  test('is replaced by the notice of the next save, and gone when that save reaches no report', async () => {
+    withSent([{ year: 2026, month: 10 }])
+    renderAt('/time-tracking/1/7')
+    await saveRaisedRate()
+    expect(await screen.findByRole('link', { name: 'Oktober 2026' })).toBeInTheDocument()
+
+    withSent([{ year: 2026, month: 12 }])
+    await saveRaisedRate('100')
+    expect(await screen.findByRole('link', { name: 'Dezember 2026' })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Oktober 2026' })).not.toBeInTheDocument()
+
+    withSent(null)
+    await saveRaisedRate('105')
+    await waitFor(() => expect(screen.queryByText(notice)).not.toBeInTheDocument())
+  })
+
+  test('is cleared when another project is selected', async () => {
+    withSent([{ year: 2026, month: 10 }])
+    renderAt('/time-tracking/1/7')
+    await saveRaisedRate()
+    await screen.findByText(notice)
+
+    await userEvent.click(screen.getByRole('button', { name: /Wartung/ }))
+
+    await waitFor(() => expect(screen.queryByText(notice)).not.toBeInTheDocument())
+  })
+
+  test('is cleared when another customer is selected', async () => {
+    api.getCustomers.mockResolvedValue([muster, { id: 2, name: 'Andere AG', archived_at: null }])
+    withSent([{ year: 2026, month: 10 }])
+    renderAt('/time-tracking/1/7')
+    await saveRaisedRate()
+    await screen.findByText(notice)
+
+    await userEvent.click(screen.getByRole('button', { name: /Andere AG/ }))
+
+    await waitFor(() => expect(screen.queryByText(notice)).not.toBeInTheDocument())
+  })
+
+  test('is not shown when saving fails', async () => {
+    api.updateProject.mockRejectedValue(new ApiError(500, 'Failed to update project'))
+    renderAt('/time-tracking/1/7')
+
+    await saveRaisedRate()
+
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
+    expect(screen.queryByText(notice)).not.toBeInTheDocument()
+  })
+
+  test('has no accessibility violations with the notice', async () => {
+    withSent([{ year: 2026, month: 9 }, { year: 2026, month: 10 }])
+    renderAt('/time-tracking/1/7')
+    await saveRaisedRate()
+    await screen.findByText(notice)
+
+    expect(await axe(document.body)).toHaveNoViolations()
+  })
+
+  test('a link to a report can be used with the keyboard', async () => {
+    withSent([{ year: 2026, month: 10 }])
+    renderAt('/time-tracking/1/7')
+    await saveRaisedRate()
+    const link = await screen.findByRole('link', { name: 'Oktober 2026' })
+
+    link.focus()
+
+    expect(link).toHaveFocus()
+  })
+})

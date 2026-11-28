@@ -2,11 +2,13 @@ jest.mock('../src/models/Customer');
 jest.mock('../src/models/Project');
 jest.mock('../src/models/TimeEntry');
 jest.mock('../src/models/ProjectRate');
+jest.mock('../src/models/ReportStatus');
 
 const Customer = require('../src/models/Customer');
 const Project = require('../src/models/Project');
 const TimeEntry = require('../src/models/TimeEntry');
 const ProjectRate = require('../src/models/ProjectRate');
+const ReportStatus = require('../src/models/ReportStatus');
 const { currentMonth } = require('../src/utils/period');
 const customers = require('../src/controllers/customerController');
 const projects = require('../src/controllers/projectController');
@@ -374,6 +376,157 @@ describe('projectController: the month a changed rate applies from', () => {
     Project.update.mockRejectedValue(new Error('db down'));
 
     const res = await update({ validFrom: '2026-05' });
+
+    expect(res.status).toHaveBeenCalledWith(500);
+    console.error.mockRestore();
+  });
+});
+
+describe('projectController.update: the sent reports a changed rate reaches', () => {
+  const update = (body) => call(projects.update, { params: { id: '3' }, body: { name: 'Web', hourlyRate: 95, validFrom: '2026-09', ...body } });
+  const sent = (customer_id, year, month, status = 'sent') => ({ customer_id, year, month, status });
+
+  beforeEach(() => {
+    Project.update.mockResolvedValue({ id: 3, customer_id: 1, name: 'Web' });
+    ProjectRate.effectiveAt.mockResolvedValue('80.00');
+    ProjectRate.forProject.mockResolvedValue([{ valid_from: '2026-09-01', hourly_rate: '95.00' }]);
+    TimeEntry.startTimesOfProject.mockResolvedValue([new Date('2026-10-05T08:00:00Z')]);
+    ReportStatus.list.mockResolvedValue([sent(1, 2026, 10)]);
+  });
+
+  test('adds sentReports to the project when the rate changed and a sent month has entries', async () => {
+    const res = await update({});
+
+    expect(res.json).toHaveBeenCalledWith({ id: 3, customer_id: 1, name: 'Web', sentReports: [{ year: 2026, month: 10 }] });
+  });
+
+  test('looks up the rate valid in the month before saving it', async () => {
+    await update({});
+
+    expect(ProjectRate.effectiveAt).toHaveBeenCalledWith('3', '2026-09-01');
+    expect(ProjectRate.effectiveAt.mock.invocationCallOrder[0]).toBeLessThan(Project.update.mock.invocationCallOrder[0]);
+  });
+
+  test.each([['95.00', 95], ['95', 95.0], ['80.50', 80.5]])('answers the project only when the rate stays %s', async (before, rate) => {
+    ProjectRate.effectiveAt.mockResolvedValue(before);
+
+    const res = await update({ hourlyRate: rate });
+
+    expect(res.json).toHaveBeenCalledWith({ id: 3, customer_id: 1, name: 'Web' });
+    expect(ReportStatus.list).not.toHaveBeenCalled();
+  });
+
+  test('answers the project only when the rate changed but no sent report is reached', async () => {
+    ReportStatus.list.mockResolvedValue([sent(1, 2026, 11)]);
+
+    const res = await update({});
+
+    expect(res.json).toHaveBeenCalledWith({ id: 3, customer_id: 1, name: 'Web' });
+  });
+
+  test('without a rate it looks up nothing and answers the project', async () => {
+    const res = await call(projects.update, { params: { id: '3' }, body: { name: 'Neu', validFrom: '2026-09' } });
+
+    expect(res.json).toHaveBeenCalledWith({ id: 3, customer_id: 1, name: 'Web' });
+    expect(ProjectRate.effectiveAt).not.toHaveBeenCalled();
+    expect(ProjectRate.forProject).not.toHaveBeenCalled();
+    expect(TimeEntry.startTimesOfProject).not.toHaveBeenCalled();
+    expect(ReportStatus.list).not.toHaveBeenCalled();
+  });
+
+  test('a rate of null counts as no rate', async () => {
+    await update({ hourlyRate: null });
+
+    expect(ProjectRate.effectiveAt).not.toHaveBeenCalled();
+    expect(ReportStatus.list).not.toHaveBeenCalled();
+  });
+
+  test('a project without a rate before counts as unchanged (nothing to compare with)', async () => {
+    ProjectRate.effectiveAt.mockResolvedValue(undefined);
+
+    const res = await update({});
+
+    expect(res.json).toHaveBeenCalledWith({ id: 3, customer_id: 1, name: 'Web' });
+  });
+
+  test('a rate of 0 against 80 counts as changed', async () => {
+    const res = await update({ hourlyRate: 0 });
+
+    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ sentReports: [{ year: 2026, month: 10 }] }));
+  });
+
+  test('ignores the sent reports of other customers', async () => {
+    ReportStatus.list.mockResolvedValue([sent(2, 2026, 10)]);
+
+    const res = await update({});
+
+    expect(res.json).toHaveBeenCalledWith({ id: 3, customer_id: 1, name: 'Web' });
+  });
+
+  test('ignores reports that are draft or ready', async () => {
+    ReportStatus.list.mockResolvedValue([sent(1, 2026, 10, 'draft'), sent(1, 2026, 10, 'ready')]);
+
+    const res = await update({});
+
+    expect(res.json).toHaveBeenCalledWith({ id: 3, customer_id: 1, name: 'Web' });
+  });
+
+  test('lists the months oldest first', async () => {
+    TimeEntry.startTimesOfProject.mockResolvedValue([new Date('2026-11-05T08:00:00Z'), new Date('2026-10-05T08:00:00Z')]);
+    ReportStatus.list.mockResolvedValue([sent(1, 2026, 11), sent(1, 2026, 10)]);
+
+    const res = await update({});
+
+    expect(res.json.mock.calls[0][0].sentReports).toEqual([{ year: 2026, month: 10 }, { year: 2026, month: 11 }]);
+  });
+
+  test('a later rate of the project ends the range', async () => {
+    ProjectRate.forProject.mockResolvedValue([{ valid_from: '2026-09-01' }, { valid_from: '2026-11-01' }]);
+    ReportStatus.list.mockResolvedValue([sent(1, 2026, 10), sent(1, 2026, 11)]);
+    TimeEntry.startTimesOfProject.mockResolvedValue([new Date('2026-10-05T08:00:00Z'), new Date('2026-11-05T08:00:00Z')]);
+
+    const res = await update({});
+
+    expect(res.json.mock.calls[0][0].sentReports).toEqual([{ year: 2026, month: 10 }]);
+  });
+
+  test('passes the time zone on: the month of an entry follows it', async () => {
+    TimeEntry.startTimesOfProject.mockResolvedValue([new Date('2026-10-31T23:30:00Z')]);
+    ReportStatus.list.mockResolvedValue([sent(1, 2026, 10)]);
+
+    const utc = await update({});
+    const berlin = await update({ tz: 'Europe/Berlin' });
+
+    expect(utc.json.mock.calls[0][0].sentReports).toEqual([{ year: 2026, month: 10 }]);
+    expect(berlin.json).toHaveBeenCalledWith({ id: 3, customer_id: 1, name: 'Web' });
+  });
+
+  test('reads the entries from one day before the month starts', async () => {
+    await update({ validFrom: '2026-09' });
+
+    expect(TimeEntry.startTimesOfProject).toHaveBeenCalledWith(3, '2026-08-31T00:00:00.000Z');
+  });
+
+  test('the day before works across a year boundary', async () => {
+    await update({ validFrom: '2027-01' });
+
+    expect(TimeEntry.startTimesOfProject).toHaveBeenCalledWith(3, '2026-12-31T00:00:00.000Z');
+  });
+
+  test('answers 404 for an unknown project without looking for reports', async () => {
+    Project.update.mockResolvedValue(undefined);
+
+    const res = await update({});
+
+    expect(res.status).toHaveBeenCalledWith(404);
+    expect(ReportStatus.list).not.toHaveBeenCalled();
+  });
+
+  test('answers 500 when the lookup of the sent reports fails', async () => {
+    jest.spyOn(console, 'error').mockImplementation(() => {});
+    ReportStatus.list.mockRejectedValue(new Error('db down'));
+
+    const res = await update({});
 
     expect(res.status).toHaveBeenCalledWith(500);
     console.error.mockRestore();

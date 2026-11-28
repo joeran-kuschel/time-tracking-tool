@@ -528,3 +528,48 @@ describe('TimeEntry.forOverview', () => {
     expect(await TimeEntry.forOverview(empty.id)).toEqual([]);
   });
 });
+
+describe('TimeEntry.startTimesOfProject', () => {
+  beforeEach(() => {
+    mockPool = createTestPool();
+  });
+
+  const add = (projectId, start, end = null) =>
+    mockPool.query('INSERT INTO time_entries (project_id, start_time, end_time) VALUES ($1, $2, $3)', [projectId, start, end]);
+  const isoOf = (times) => times.map((time) => new Date(time).toISOString()).sort();
+
+  test('answers the start times of the project from the given time on, the given time included', async () => {
+    const projectId = await createProject();
+    await add(projectId, '2026-08-31 23:59:59', '2026-09-01 00:30:00');
+    await add(projectId, '2026-09-01 00:00:00', '2026-09-01 01:00:00');
+    await add(projectId, '2026-10-05 08:00:00', '2026-10-05 09:00:00');
+
+    const times = await TimeEntry.startTimesOfProject(projectId, '2026-09-01T00:00:00.000Z');
+
+    expect(isoOf(times)).toEqual(['2026-09-01T00:00:00.000Z', '2026-10-05T08:00:00.000Z']);
+  });
+
+  test('includes the running entry', async () => {
+    const projectId = await createProject();
+    await add(projectId, '2026-10-05 08:00:00');
+
+    expect(isoOf(await TimeEntry.startTimesOfProject(projectId, '2026-09-01T00:00:00.000Z'))).toEqual(['2026-10-05T08:00:00.000Z']);
+  });
+
+  test('leaves out the entries of other projects', async () => {
+    const projectId = await createProject();
+    const otherId = await createProject();
+    await add(projectId, '2026-10-05 08:00:00', '2026-10-05 09:00:00');
+    await add(otherId, '2026-10-06 08:00:00', '2026-10-06 09:00:00');
+
+    expect(isoOf(await TimeEntry.startTimesOfProject(projectId, '2026-01-01T00:00:00.000Z'))).toEqual(['2026-10-05T08:00:00.000Z']);
+  });
+
+  test('answers an empty list for a project without entries or after the last one', async () => {
+    const projectId = await createProject();
+    expect(await TimeEntry.startTimesOfProject(projectId, '2026-01-01T00:00:00.000Z')).toEqual([]);
+
+    await add(projectId, '2026-10-05 08:00:00', '2026-10-05 09:00:00');
+    expect(await TimeEntry.startTimesOfProject(projectId, '2026-10-06T00:00:00.000Z')).toEqual([]);
+  });
+});

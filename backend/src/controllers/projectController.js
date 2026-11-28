@@ -1,7 +1,9 @@
 const Customer = require('../models/Customer');
 const Project = require('../models/Project');
-const TimeEntry = require('../models/TimeEntry');
 const ProjectRate = require('../models/ProjectRate');
+const ReportStatus = require('../models/ReportStatus');
+const TimeEntry = require('../models/TimeEntry');
+const { sentReportsAffected } = require('../utils/rateImpact');
 const { currentMonth } = require('../utils/period');
 
 // A missing rate is allowed (0 on create, unchanged on update); otherwise a number >= 0
@@ -15,6 +17,18 @@ function parseValidFrom(body) {
   // 1970-01 is the "since the beginning" of every project, which a later rate must not replace
   const inRange = match && body.validFrom > '1970-01' && body.validFrom <= '2100-12';
   return inRange ? { validFrom: `${body.validFrom}-01` } : { invalid: true };
+}
+
+// The reports already marked sent that a rate starting in the month validFrom reaches (utils/rateImpact.js), for the notice
+async function sentReportsOf(project, validFrom, timeZone) {
+  const [rates, startTimes, statuses] = await Promise.all([
+    ProjectRate.forProject(project.id),
+    // A day earlier, so an entry in the month of the time zone but not yet in it in UTC is found too
+    TimeEntry.startTimesOfProject(project.id, new Date(Date.parse(`${validFrom}T00:00:00Z`) - 86400000).toISOString()),
+    ReportStatus.list(),
+  ]);
+  const sent = statuses.filter((row) => row.customer_id === project.customer_id && row.status === 'sent');
+  return sentReportsAffected({ validFrom, rates, startTimes, sent, timeZone });
 }
 
 // A positive whole number that fits Postgres' INTEGER; anything else would only fail in the database with a 500
@@ -81,11 +95,15 @@ exports.update = async (req, res) => {
       return res.status(400).json({ error: 'validFrom must be a month as YYYY-MM' });
     }
 
+    // Whether the rate changes from validFrom on, found before it is saved
+    const before = hourlyRate === undefined || hourlyRate === null ? undefined : await ProjectRate.effectiveAt(req.params.id, validFrom);
     const project = await Project.update(req.params.id, name, hourlyRate, validFrom);
     if (!project) {
       return res.status(404).json({ error: 'Project not found' });
     }
-    res.json(project);
+    const changed = before !== undefined && Number(before) !== Number(hourlyRate);
+    const sentReports = changed ? await sentReportsOf(project, validFrom, req.body.tz) : [];
+    res.json(sentReports.length > 0 ? { ...project, sentReports } : project);
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: 'Failed to update project' });
