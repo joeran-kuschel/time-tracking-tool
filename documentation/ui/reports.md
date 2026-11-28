@@ -2,7 +2,7 @@
 
 The **Reports** page (German: **Berichte**) shows a customer's time entries of one month and downloads them as a PDF or a CSV file.
 
-![The Reports page with the customer, month and status filters, the download buttons and the report of one month](images/reports.png)
+![The Reports page with the customer and month filters, the download buttons and the report of one month](images/reports.png)
 
 ## Using it
 
@@ -44,9 +44,12 @@ The **Reports** page (German: **Berichte**) shows a customer's time entries of o
    - If a download fails, the page shows *CSV could not be downloaded.* (`role="alert"`). While a download runs, both
      buttons are marked disabled (`aria-disabled`) and ignore clicks, so only one download runs at a time.
      Details: [Reports API](../backend/reports.md#csv-export).
-7. **Status** (*Draft*, *Ready to send*, *Sent*; German: *Entwurf*, *Bereit zum Versand*, *Verschickt*) records where
-   the report of this customer and month stands. Changing it saves right away; if saving fails, the select keeps the
-   old status and an error shows. Only shown when the month has entries. The Dashboard counts the sent reports of the
+7. **Status of this report** (*Draft*, *Ready to send*, *Sent*; German: *Status dieses Berichts*: *Entwurf*, *Bereit zum
+   Versand*, *Verschickt*) records where the report of this customer and month stands. It is a group of three radio
+   buttons (`components/StatusChoice.jsx`) in the header of the report card, not among the filters; the chosen one has a
+   fill and a check mark, and the arrow keys move between them. Changing it saves right away and a polite message says
+   *Status saved: Sent.*; if saving fails, the old status stays chosen and an error shows. Downloading the PDF or CSV
+   never changes it. Only shown when the month has entries. The Dashboard counts the sent reports of the
    previous month and lists the others. See [Reports API](../backend/reports.md#report-status).
 
 The customer and the month are in the address (`/reports/3/2026-09`, see [Navigation and addresses](navigation.md)):
