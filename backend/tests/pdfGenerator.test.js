@@ -335,6 +335,11 @@ describe('reportFileName', () => {
     expect(reportFileName('Muster', 3, 2026, 'de')).toBe('abrechnung-Muster-2026-3.pdf');
   });
 
+  test('names a file of all customers without a customer name', () => {
+    expect(reportFileName(null, 3, 2026, 'en', 'csv')).toBe('time-report-all-customers-2026-3.csv');
+    expect(reportFileName(null, 3, 2026, 'de', 'csv')).toBe('abrechnung-alle-kunden-2026-3.csv');
+  });
+
   test('names a free period from_to instead of the month', () => {
     const range = { from: '2026-09-21', to: '2026-10-02' };
 

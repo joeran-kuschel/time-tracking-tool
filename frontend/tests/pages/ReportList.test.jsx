@@ -9,7 +9,7 @@ import { switchLocale } from '@/i18n'
 
 vi.mock('@/api', async (importOriginal) => ({
   ...(await importOriginal()),
-  api: { getReportOverview: vi.fn() },
+  api: { getReportOverview: vi.fn(), downloadAllCSV: vi.fn() },
 }))
 
 const customers = [{ id: 1, name: 'Muster GmbH' }, { id: 2, name: 'Neu AG' }]
@@ -422,5 +422,82 @@ describe('ReportList', () => {
     expect(screen.getByRole('link', { name: 'Open report: Neu AG, September 2026' })).toBeInTheDocument()
     expect(screen.getByRole('option', { name: 'All customers' })).toBeInTheDocument()
     expect(screen.getByRole('option', { name: 'All months' })).toBeInTheDocument()
+  })
+})
+
+describe('ReportList: the CSV of all customers', () => {
+  const download = () => screen.queryByRole('button', { name: 'CSV aller Kunden herunterladen' })
+
+  beforeEach(() => {
+    api.downloadAllCSV.mockResolvedValue(undefined)
+  })
+
+  test('is offered only for a month, and not for one customer', async () => {
+    renderList('/reports')
+    await screen.findByText('Alle Berichte')
+    expect(download()).not.toBeInTheDocument()
+
+    await userEvent.selectOptions(screen.getByLabelText('Monat'), '2026-09')
+    expect(download()).toBeInTheDocument()
+
+    await userEvent.selectOptions(screen.getByLabelText('Kunde'), '1')
+    expect(download()).not.toBeInTheDocument()
+  })
+
+  test('downloads the chosen month in the language of the app', async () => {
+    renderList('/reports?month=2026-09')
+
+    await userEvent.click(await screen.findByRole('button', { name: 'CSV aller Kunden herunterladen' }))
+
+    expect(api.downloadAllCSV).toHaveBeenCalledWith(9, 2026, 'de')
+  })
+
+  test('shows a failed download as an alert, and says when the month has no entries', async () => {
+    api.downloadAllCSV.mockRejectedValueOnce(new ApiError(500, 'boom')).mockRejectedValueOnce(new ApiError(404, 'none'))
+    renderList('/reports?month=2026-09')
+    const button = await screen.findByRole('button', { name: 'CSV aller Kunden herunterladen' })
+
+    await userEvent.click(button)
+    expect(await screen.findByRole('alert')).toHaveTextContent('CSV konnte nicht heruntergeladen werden.')
+
+    await userEvent.click(button)
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('In diesem Monat gibt es keine Einträge.'))
+  })
+
+  test('forgets the error of a download when another month is chosen', async () => {
+    api.downloadAllCSV.mockRejectedValue(new ApiError(404, 'none'))
+    renderList('/reports?month=2026-09')
+    await userEvent.click(await screen.findByRole('button', { name: 'CSV aller Kunden herunterladen' }))
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
+
+    await userEvent.selectOptions(screen.getByLabelText('Monat'), '2026-10')
+
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  test('ignores a second click while the download runs', async () => {
+    let finish
+    api.downloadAllCSV.mockReturnValue(new Promise((resolve) => { finish = resolve }))
+    renderList('/reports?month=2026-09')
+    const button = await screen.findByRole('button', { name: 'CSV aller Kunden herunterladen' })
+
+    await userEvent.click(button)
+    await userEvent.click(button)
+
+    expect(api.downloadAllCSV).toHaveBeenCalledTimes(1)
+    expect(button).toHaveAttribute('aria-disabled', 'true')
+    await act(async () => finish())
+    expect(button).toHaveAttribute('aria-disabled', 'false')
+  })
+
+  test('is reachable by keyboard and has no accessibility violations', async () => {
+    const { container } = renderList('/reports?month=2026-09')
+    const button = await screen.findByRole('button', { name: 'CSV aller Kunden herunterladen' })
+
+    button.focus()
+    await userEvent.keyboard('{Enter}')
+
+    expect(api.downloadAllCSV).toHaveBeenCalled()
+    expect(await axe(container)).toHaveNoViolations()
   })
 })

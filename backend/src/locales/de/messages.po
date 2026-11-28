@@ -14,13 +14,18 @@ msgstr ""
 "Plural-Forms: \n"
 
 #. js-lingui-explicit-id
+#: src/utils/pdfGenerator.js:16
+msgid "report.allCustomers"
+msgstr "alle-kunden"
+
+#. js-lingui-explicit-id
 #: src/utils/invoicePdf.js:56
-#: src/utils/pdfGenerator.js:168
+#: src/utils/pdfGenerator.js:172
 msgid "report.amount"
 msgstr "Betrag"
 
 #. js-lingui-explicit-id
-#: src/utils/reportRows.js:46
+#: src/utils/reportRows.js:67
 msgid "export.amount"
 msgstr "Betrag (EUR)"
 
@@ -30,77 +35,77 @@ msgid "invoice.bank"
 msgstr "Bankverbindung"
 
 #. js-lingui-explicit-id
-#: src/utils/reportRows.js:39
+#: src/utils/reportRows.js:60
 msgid "export.customer"
 msgstr "Kunde"
 
 #. js-lingui-explicit-id
-#: src/utils/pdfGenerator.js:153
+#: src/utils/pdfGenerator.js:157
 msgid "report.customer"
 msgstr "Kunde: {customerName}"
 
 #. js-lingui-explicit-id
-#: src/utils/pdfGenerator.js:164
-#: src/utils/reportRows.js:34
+#: src/utils/pdfGenerator.js:168
+#: src/utils/reportRows.js:55
 msgid "report.date"
 msgstr "Datum"
 
 #. js-lingui-explicit-id
 #: src/utils/invoicePdf.js:53
-#: src/utils/pdfGenerator.js:167
-#: src/utils/reportRows.js:42
+#: src/utils/pdfGenerator.js:171
+#: src/utils/reportRows.js:63
 msgid "report.description"
 msgstr "Beschreibung"
 
 #. js-lingui-explicit-id
-#: src/utils/reportRows.js:37
+#: src/utils/reportRows.js:58
 msgid "export.end"
 msgstr "Ende"
 
 #. js-lingui-explicit-id
 #: src/utils/invoicePdf.js:54
-#: src/utils/pdfGenerator.js:166
-#: src/utils/reportRows.js:43
+#: src/utils/pdfGenerator.js:170
+#: src/utils/reportRows.js:64
 msgid "report.hours"
 msgstr "Stunden"
 
 #. js-lingui-explicit-id
-#: src/utils/pdfGenerator.js:100
+#: src/utils/pdfGenerator.js:104
 msgid "report.rounding.nearestMinutes"
 msgstr "Stunden auf die nächstgelegenen {minutes} Minuten gerundet."
 
 #. js-lingui-explicit-id
-#: src/utils/pdfGenerator.js:95
+#: src/utils/pdfGenerator.js:99
 msgid "report.rounding.nearest60"
 msgstr "Stunden auf die nächstgelegene volle Stunde gerundet."
 
 #. js-lingui-explicit-id
-#: src/utils/pdfGenerator.js:90
+#: src/utils/pdfGenerator.js:94
 msgid "report.rounding.nearest30"
 msgstr "Stunden auf die nächstgelegene halbe Stunde gerundet."
 
 #. js-lingui-explicit-id
-#: src/utils/pdfGenerator.js:85
+#: src/utils/pdfGenerator.js:89
 msgid "report.rounding.nearest15"
 msgstr "Stunden auf die nächstgelegene Viertelstunde gerundet."
 
 #. js-lingui-explicit-id
-#: src/utils/pdfGenerator.js:96
+#: src/utils/pdfGenerator.js:100
 msgid "report.rounding.up60"
 msgstr "Stunden auf volle Stunden aufgerundet."
 
 #. js-lingui-explicit-id
-#: src/utils/pdfGenerator.js:91
+#: src/utils/pdfGenerator.js:95
 msgid "report.rounding.up30"
 msgstr "Stunden auf halbe Stunden aufgerundet."
 
 #. js-lingui-explicit-id
-#: src/utils/pdfGenerator.js:86
+#: src/utils/pdfGenerator.js:90
 msgid "report.rounding.up15"
 msgstr "Stunden auf Viertelstunden aufgerundet."
 
 #. js-lingui-explicit-id
-#: src/utils/pdfGenerator.js:101
+#: src/utils/pdfGenerator.js:105
 msgid "report.rounding.upMinutes"
 msgstr "Stunden auf Schritte von {minutes} Minuten aufgerundet."
 
@@ -140,24 +145,24 @@ msgid "invoice.smallBusiness"
 msgstr "Gemäß § 19 UStG wird keine Umsatzsteuer berechnet."
 
 #. js-lingui-explicit-id
-#: src/utils/pdfGenerator.js:224
+#: src/utils/pdfGenerator.js:228
 msgid "report.projects"
 msgstr "Je Projekt"
 
 #. js-lingui-explicit-id
-#: src/utils/pdfGenerator.js:165
-#: src/utils/reportRows.js:40
+#: src/utils/pdfGenerator.js:169
+#: src/utils/reportRows.js:61
 msgid "report.project"
 msgstr "Projekt"
 
 #. js-lingui-explicit-id
 #: src/utils/invoicePdf.js:55
-#: src/utils/pdfGenerator.js:169
+#: src/utils/pdfGenerator.js:173
 msgid "report.rate"
 msgstr "Stundensatz"
 
 #. js-lingui-explicit-id
-#: src/utils/reportRows.js:45
+#: src/utils/reportRows.js:66
 msgid "export.rate"
 msgstr "Stundensatz (EUR/h)"
 
@@ -177,12 +182,12 @@ msgid "invoice.period"
 msgstr "Leistungszeitraum: {from} - {to}"
 
 #. js-lingui-explicit-id
-#: src/utils/reportRows.js:36
+#: src/utils/reportRows.js:57
 msgid "export.start"
 msgstr "Beginn"
 
 #. js-lingui-explicit-id
-#: src/utils/reportRows.js:41
+#: src/utils/reportRows.js:62
 msgid "report.task"
 msgstr "Aufgabe"
 
@@ -192,17 +197,17 @@ msgid "invoice.customerTaxId"
 msgstr "Steuernummer / USt-IdNr.: {taxId}"
 
 #. js-lingui-explicit-id
-#: src/utils/pdfGenerator.js:128
+#: src/utils/pdfGenerator.js:132
 msgid "sender.taxId"
 msgstr "Steuernummer / USt-IdNr.: {taxId}"
 
 #. js-lingui-explicit-id
-#: src/utils/pdfGenerator.js:148
+#: src/utils/pdfGenerator.js:152
 msgid "report.title"
 msgstr "ZEITABRECHNUNG"
 
 #. js-lingui-explicit-id
-#: src/utils/pdfGenerator.js:13
+#: src/utils/pdfGenerator.js:17
 msgid "report.filename"
 msgstr "abrechnung"
 
@@ -213,12 +218,12 @@ msgid "invoice.total"
 msgstr "Gesamtbetrag"
 
 #. js-lingui-explicit-id
-#: src/utils/pdfGenerator.js:208
+#: src/utils/pdfGenerator.js:212
 msgid "report.totalAmount"
 msgstr "GESAMTBETRAG:"
 
 #. js-lingui-explicit-id
-#: src/utils/pdfGenerator.js:205
+#: src/utils/pdfGenerator.js:209
 msgid "report.total"
 msgstr "GESAMTSTUNDEN:"
 

@@ -336,3 +336,104 @@ describe('GET /api/reports/customer/:id/csv for a free period and one project', 
     expect(json.status).toBe(400);
   });
 });
+
+describe('GET /api/reports/csv for all customers', () => {
+  const getAll = (query, headers = LOGGED_IN) => fetch(`${baseUrl}/api/reports/csv?${query}`, { headers });
+  const lines = async (response) => Buffer.from(await response.arrayBuffer()).toString('utf8').slice(1).split('\r\n');
+  const addCustomer = async (name, columns = '', values = []) => {
+    const marks = values.map((_, index) => `$${index + 2}`).join(', ');
+    return (await mockPool.query(`INSERT INTO customers (name${columns}) VALUES ($1${marks ? `, ${marks}` : ''}) RETURNING id`, [name, ...values])).rows[0].id;
+  };
+  const addEntry = async (customer, start, end, description, projectName = 'Edge') => {
+    const projectId = (await mockPool.query('INSERT INTO projects (customer_id, name, hourly_rate) VALUES ($1, $2, 80) RETURNING id', [customer, projectName])).rows[0].id;
+    await mockPool.query('INSERT INTO time_entries (project_id, start_time, end_time, description) VALUES ($1, $2, $3, $4)', [projectId, start, end, description]);
+  };
+
+  test('answers 401 without a login', async () => {
+    expect((await getAll('month=9&year=2026', {})).status).toBe(401);
+  });
+
+  test('puts the entries of all customers of the month into one file, newest first, with the Customer column', async () => {
+    const other = await addCustomer('Andere AG');
+    await addEntry(other, '2026-09-23 08:00:00', '2026-09-23 10:00:00', 'fremd', 'App');
+    await addEntry(other, '2026-08-31 08:00:00', '2026-08-31 10:00:00', 'August');
+
+    const response = await getAll('month=9&year=2026&lang=en');
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get('content-type')).toBe('text/csv; charset=utf-8');
+    expect(await lines(response)).toEqual([
+      'Date,Start,End,Customer,Project,Description,Hours',
+      '2026-09-23,08:00,10:00,Andere AG,App,fremd,2.00',
+      "2026-09-22,08:00,,Muster GmbH,Website,'=SUM(A1),0.00",
+      '2026-09-21,08:00,09:30,Muster GmbH,Website,"Konzept; ""Phase 1""",1.50',
+      '',
+    ]);
+  });
+
+  test('names the file all-customers or alle-kunden, with the month', async () => {
+    expect((await getAll('month=9&year=2026&lang=en')).headers.get('content-disposition')).toBe('attachment; filename=time-report-all-customers-2026-9.csv');
+    expect((await getAll('month=9&year=2026&lang=de')).headers.get('content-disposition')).toBe('attachment; filename=abrechnung-alle-kunden-2026-9.csv');
+  });
+
+  test('follows lang, not the report language of a customer, and uses German for an unknown language', async () => {
+    const english = await addCustomer('Englisch Ltd', ', report_language', ['en']);
+    await addEntry(english, '2026-09-24 08:00:00', '2026-09-24 09:00:00', 'x');
+
+    const body = await lines(await getAll('month=9&year=2026&lang=de'));
+
+    expect(body[0]).toBe('Datum;Beginn;Ende;Kunde;Projekt;Beschreibung;Stunden');
+    expect(body[1]).toBe('2026-09-24;08:00;09:00;Englisch Ltd;Edge;x;1,00');
+    expect((await lines(await getAll('month=9&year=2026&lang=fr')))[0]).toBe('Datum;Beginn;Ende;Kunde;Projekt;Beschreibung;Stunden');
+  });
+
+  test('limits the month by the time zone of the browser', async () => {
+    const other = await addCustomer('Andere AG');
+    await addEntry(other, '2026-09-30 22:30:00', '2026-09-30 23:00:00', 'Mitternacht');
+
+    const september = (await lines(await getAll('month=9&year=2026&lang=en&tz=Europe%2FBerlin'))).join('\n');
+    const october = await lines(await getAll('month=10&year=2026&lang=en&tz=Europe%2FBerlin'));
+
+    expect(september).not.toContain('Mitternacht');
+    expect(october[1]).toBe('2026-10-01,00:30,01:00,Andere AG,Edge,Mitternacht,0.50');
+  });
+
+  test('applies the rounding rule and the billable unit of each customer, like its own file', async () => {
+    const rounded = await addCustomer('Gerundet', ', rounding_minutes, rounding_direction', [60, 'up']);
+    const unit = await addCustomer('Einheit', ', billable_unit_minutes', [60]);
+    await addEntry(rounded, '2026-09-24 08:00:00', '2026-09-24 08:20:00', 'kurz');
+    await addEntry(unit, '2026-09-24 08:00:00', '2026-09-24 08:20:00', 'kurz');
+
+    const body = await lines(await getAll('month=9&year=2026&lang=en'));
+
+    expect(body).toContain('2026-09-24,08:00,08:20,Gerundet,Edge,kurz,1.00');
+    expect(body).toContain('2026-09-24,08:00,08:20,Einheit,Edge,kurz,0.33');
+    expect(body).toContain(',,,Einheit,Edge,Rounding up to 1 hour,0.67');
+    expect(body.filter((line) => line.includes('Rounding up'))).toHaveLength(1);
+  });
+
+  test('protects names and descriptions that look like formulas', async () => {
+    const evil = await addCustomer('=HYPERLINK(1)');
+    await addEntry(evil, '2026-09-26 08:00:00', '2026-09-26 09:00:00', '@team', '+cmd');
+
+    expect(await lines(await getAll('month=9&year=2026&lang=en'))).toContain("2026-09-26,08:00,09:00,'=HYPERLINK(1),'+cmd,'@team,1.00");
+  });
+
+  test('answers 404 for a month without entries', async () => {
+    const response = await getAll('month=8&year=2026');
+
+    expect(response.status).toBe(404);
+    expect(await response.json()).toEqual({ error: 'No time entries found for the specified month' });
+  });
+
+  test.each(['', 'month=13&year=2026', 'month=9', 'year=2026', 'month=abc&year=2026'])('answers 400 for the period "%s"', async (query) => {
+    const response = await getAll(query);
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({ error: 'month (1-12) and year are required' });
+  });
+
+  test('does not shadow the report of a customer', async () => {
+    expect((await get('month=9&year=2026&lang=en')).headers.get('content-disposition')).toContain('time-report-Muster GmbH-2026-9.csv');
+  });
+});

@@ -19,16 +19,21 @@ const timeInZone = (value, timeZone) =>
 const text = (value) => ({ text: value ?? '' });
 const number = (value) => ({ number: value });
 
-// The projects that the unit rounded up, as { month, project }: month is '' for the entries as a whole, or with a time zone the
-// month 'YYYY-MM' they start in, oldest month first
-function adjustmentsOf(entries, unit, monthlyIn) {
+// The projects that the unit rounded up, as { month, customer, unit, project }, in groups of one customer and one month:
+// unitOf(entry) is the unit that applies to an entry (the unit rounds the hours of a customer's project in a month); month is
+// '' for the entries as a whole, or with a time zone the month 'YYYY-MM' they start in. Oldest month first.
+function adjustmentsOf(entries, unitOf, monthlyIn) {
   const groups = new Map();
   for (const entry of entries) {
     const month = monthlyIn ? dateInZone(entry.start_time, monthlyIn).slice(0, 7) : '';
-    groups.set(month, [...(groups.get(month) ?? []), entry]);
+    const key = `${month}|${entry.customer_id}`;
+    groups.set(key, { month, entries: [...(groups.get(key)?.entries ?? []), entry] });
   }
-  return [...groups].sort(([a], [b]) => a.localeCompare(b)).flatMap(([month, monthEntries]) =>
-    reportAmounts(monthEntries, unit).projects.filter((p) => p.adjustmentMinutes > 0).map((project) => ({ month, project })));
+  return [...groups.values()].sort((a, b) => a.month.localeCompare(b.month)).flatMap(({ month, entries: group }) => {
+    const unit = unitOf(group[0]);
+    if (!(unit > 0)) return [];
+    return reportAmounts(group, unit).projects.filter((p) => p.adjustmentMinutes > 0).map((project) => ({ month, unit, customer: group[0].customer_name, project }));
+  });
 }
 
 // The one place that decides which columns an exported report has, for CSV now and other formats later.
@@ -42,7 +47,9 @@ function adjustmentsOf(entries, unit, monthlyIn) {
 // With amounts, the columns Rate (EUR/h) and Amount (EUR) follow the hours; the money rules are in utils/amounts.js.
 // perMonth: the entries span several months (a free period), so the unit is applied for each month, like the reports of those
 // months, and an adjustment row names its month (YYYY-MM) in the Date column.
-function reportRows(entries, { customerName, locale, timeZone = 'UTC', amounts = false, grouped = false, unit = 0, perMonth = false }) {
+// customerName: the customer of all entries; left out for entries of several customers, each row then names its own customer
+// (entry.customer_name). unitOf(entry) then replaces unit and gives the unit of the entry's customer.
+function reportRows(entries, { customerName, locale, timeZone = 'UTC', amounts = false, grouped = false, unit = 0, unitOf = () => unit, perMonth = false }) {
   activateLocale(locale);
   const headers = [
     i18n._({ id: 'report.date', message: 'Date' }),
@@ -61,14 +68,14 @@ function reportRows(entries, { customerName, locale, timeZone = 'UTC', amounts =
     ] : []),
   ];
   const { entryCents: amountCents } = amounts ? reportAmounts(entries) : { entryCents: [] };
-  const adjustments = unit > 0 ? adjustmentsOf(entries, unit, perMonth && timeZone) : [];
+  const adjustments = adjustmentsOf(entries, unitOf, perMonth && timeZone);
   const rows = entries.map((entry, index) => [
     text(dateInZone(entry.start_time, timeZone)),
     ...(grouped ? [] : [
       text(timeInZone(entry.start_time, timeZone)),
       text(entry.end_time ? timeInZone(entry.end_time, timeZone) : ''),
     ]),
-    text(customerName),
+    text(customerName ?? entry.customer_name),
     text(entry.project_name),
     ...(grouped ? [text(entry.task)] : []),
     text(grouped ? (entry.details ?? [entry.description].filter(Boolean)).join('; ') : entry.description),
@@ -76,13 +83,13 @@ function reportRows(entries, { customerName, locale, timeZone = 'UTC', amounts =
     ...(amounts ? [number(formatDecimal(rateCentsOf(entry) / 100)), number(formatDecimal(amountCents[index] / 100))] : []),
   ]);
   // The adjustment rows have the columns of the entry rows, empty where there is no value
-  for (const { month, project } of adjustments) {
+  for (const { month, unit: projectUnit, customer, project } of adjustments) {
     rows.push([
       ...(grouped ? [text(month)] : [text(month), text(''), text('')]),
-      text(customerName),
+      text(customerName ?? customer),
       text(project.name),
       ...(grouped ? [text('')] : []),
-      text(adjustmentLabel(unit)),
+      text(adjustmentLabel(projectUnit)),
       number(formatDecimal(project.adjustmentMinutes / 60)),
       ...(amounts ? [text(''), number(formatDecimal(project.adjustmentCents / 100))] : []),
     ]);
