@@ -160,4 +160,23 @@ describe('Timer', () => {
     rerender(<Timer project={shop} activeEntry={running} onStart={vi.fn()} onStop={vi.fn()} error={null} />)
     expect(await axe(container)).toHaveNoViolations()
   })
+
+  test('cannot start an archived project and says so instead of asking for a project', async () => {
+    const onStart = vi.fn()
+    renderTimer({ onStart, archived: true })
+
+    const start = screen.getByRole('button', { name: 'Start' })
+    await userEvent.click(start)
+
+    expect(start).toHaveAttribute('aria-disabled', 'true')
+    expect(start).toHaveAccessibleDescription('Dieses Projekt oder sein Kunde ist archiviert. Stelle es wieder her, um den Timer zu starten.')
+    expect(screen.queryByText('Wähle ein Projekt, um den Timer zu starten.')).not.toBeInTheDocument()
+    expect(onStart).not.toHaveBeenCalled()
+  })
+
+  test('still shows the running timer for an archived project and can stop it', () => {
+    renderTimer({ activeEntry: running, archived: true })
+
+    expect(screen.getByRole('button', { name: 'Stop' })).toBeInTheDocument()
+  })
 })

@@ -6,6 +6,7 @@ import { api } from '../api'
 import { formatAmount } from '../format'
 import { useAction } from '../hooks/useAction'
 import { useRetry } from '../hooks/useRetry'
+import ArchivableOptions from '../components/ArchivableOptions'
 import ErrorMessage from '../components/ErrorMessage'
 import InvoiceList from '../components/invoices/InvoiceList'
 import InvoicePreview from '../components/invoices/InvoicePreview'
@@ -205,7 +206,7 @@ function Invoices({ customers }) {
             <label htmlFor={customerFieldId} className={ui.label}><Trans>Customer</Trans></label>
             <select id={customerFieldId} value={chosenId ?? ''} onChange={(e) => setCustomerId(e.target.value ? Number(e.target.value) : null)} className={`${ui.select} w-72 max-w-full`}>
               <option value="">{t`Select a customer`}</option>
-              {customers.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              <ArchivableOptions records={customers} />
             </select>
           </div>
           <div>

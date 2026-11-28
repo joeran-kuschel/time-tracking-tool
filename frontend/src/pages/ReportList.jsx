@@ -5,6 +5,7 @@ import { Plural, Trans, useLingui } from '@lingui/react/macro'
 import { api } from '../api'
 import { useAction } from '../hooks/useAction'
 import { useRetry } from '../hooks/useRetry'
+import ArchivableOptions from '../components/ArchivableOptions'
 import Duration from '../components/Duration'
 import ErrorMessage from '../components/ErrorMessage'
 import MissingRecord from '../components/MissingRecord'
@@ -121,7 +122,7 @@ function ReportList({ customers }) {
             className={`${ui.select} w-72 max-w-full`}
           >
             <option value="">{t`All customers`}</option>
-            {customers.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            <ArchivableOptions records={customers} />
           </select>
         </div>
         <div>

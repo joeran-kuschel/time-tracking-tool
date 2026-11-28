@@ -110,6 +110,20 @@ describe('ReportList', () => {
       expect(within(screen.getByLabelText('Kunde')).getAllByRole('option').map((o) => o.textContent)).toEqual(['Alle Kunden', 'Muster GmbH', 'Neu AG'])
     })
 
+    test('lists archived customers in a group of their own, and they can be chosen', async () => {
+      const archived = { id: 3, name: 'Alt AG', archived_at: '2026-09-01T10:00:00Z' }
+      renderWithRouter(
+        <Routes><Route path="/reports" element={<ReportList customers={[...customers, archived]} />} /></Routes>,
+        { route: '/reports?customer=3' }
+      )
+      await screen.findByRole('table')
+
+      const select = screen.getByLabelText('Kunde')
+      expect(within(select).getByRole('group', { name: 'Archiviert' })).toHaveTextContent('Alt AG')
+      expect(select).toHaveValue('3')
+      expect(api.getReportOverview).toHaveBeenCalledWith({ customerId: 3, month: null }, paging)
+    })
+
     test('puts a chosen customer into the address, replaces the history entry and loads the list again', async () => {
       renderList(['/start', '/reports'])
       await screen.findByRole('table')

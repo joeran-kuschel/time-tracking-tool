@@ -149,3 +149,28 @@ exports.delete = async (req, res) => {
     res.status(500).json({ error: 'Failed to delete customer' });
   }
 };
+
+// Archives or restores a customer: it leaves the daily lists, while its projects, entries and reports stay. Not while the
+// running timer belongs to it, like deleting.
+const setArchived = (archived) => async (req, res) => {
+  try {
+    if (archived) {
+      const active = await TimeEntry.getActive();
+      if (active && active.customer_id === Number(req.params.id)) {
+        return res.status(409).json({ error: 'Stop the running timer before archiving' });
+      }
+    }
+
+    const customer = await Customer.setArchived(req.params.id, archived);
+    if (!customer) {
+      return res.status(404).json({ error: 'Customer not found' });
+    }
+    res.json(customer);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: `Failed to ${archived ? 'archive' : 'restore'} customer` });
+  }
+};
+
+exports.archive = setArchived(true);
+exports.unarchive = setArchived(false);

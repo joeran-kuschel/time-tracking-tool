@@ -48,6 +48,19 @@ afterEach(() => {
 })
 
 describe('Entries', () => {
+  test('offers archived customers and projects in the filters, in a group named Archiviert, and still finds their entries', async () => {
+    const archivedAt = '2026-09-01T10:00:00Z'
+    api.getProjects.mockResolvedValue([{ id: 7, name: 'Website' }, { id: 8, name: 'Alt', archived_at: archivedAt }])
+    renderPage({ customers: [...customers, { id: 3, name: 'Alt AG', archived_at: archivedAt }] })
+    await screen.findByRole('region', { name: 'Ergebnisse' })
+
+    await userEvent.selectOptions(screen.getByLabelText('Kunde'), 'Alt AG')
+
+    await waitFor(() => expect(lastQuery()).toMatchObject({ customerId: '3' }))
+    expect(within(screen.getByLabelText('Kunde')).getByRole('group', { name: 'Archiviert' })).toHaveTextContent('Alt AG')
+    await waitFor(() => expect(within(screen.getByLabelText('Projekt')).getByRole('group', { name: 'Archiviert' })).toHaveTextContent('Alt'))
+  })
+
   test.each([
     [1, '2026-09-21', '2026-09-27'],
     [0, '2026-09-20', '2026-09-26'],

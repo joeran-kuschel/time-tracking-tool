@@ -80,4 +80,33 @@ describe('ResumeButton', () => {
 
     expect(await axe(container)).toHaveNoViolations()
   })
+
+  test('is disabled for an archived project and says why, without calling onResume', async () => {
+    const onResume = vi.fn()
+    renderButton(finished, { ...idle(onResume), archived: () => true })
+
+    const button = screen.getByRole('button', { name: 'Fortsetzen: Website, Login' })
+    await userEvent.click(button)
+
+    expect(button).toHaveAttribute('aria-disabled', 'true')
+    expect(button).toHaveAccessibleDescription('Dieses Projekt ist archiviert. Stelle es zuerst wieder her.')
+    expect(onResume).not.toHaveBeenCalled()
+  })
+
+  test('asks archived(entry) with the entry, and works when it says no', async () => {
+    const onResume = vi.fn()
+    const archived = vi.fn().mockReturnValue(false)
+    renderButton(finished, { ...idle(onResume), archived })
+
+    await userEvent.click(screen.getByRole('button', { name: 'Fortsetzen: Website, Login' }))
+
+    expect(archived).toHaveBeenCalledWith(finished)
+    expect(onResume).toHaveBeenCalledWith(finished)
+  })
+
+  test('says to stop the running timer first when that is the reason too', () => {
+    renderButton(finished, { ...idle(), timerRunning: true, archived: () => true })
+
+    expect(screen.getByRole('button', { name: 'Fortsetzen: Website, Login' })).toHaveAccessibleDescription('Stoppe zuerst den laufenden Timer.')
+  })
 })

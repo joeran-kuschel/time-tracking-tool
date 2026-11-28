@@ -190,6 +190,56 @@ describe('Dashboard', () => {
     expect(section.getByRole('link', { name: 'Alle ansehen' })).toHaveAttribute('href', '/time-tracking/2')
   })
 
+  describe('archived customers and projects', () => {
+    const archivedAt = '2026-09-01T10:00:00Z'
+    const withArchived = {
+      ...data,
+      projects: [
+        { ...data.projects[0], customer_archived_at: archivedAt },
+        { ...data.projects[1], archived_at: archivedAt },
+        data.projects[2],
+      ],
+    }
+
+    test('leaves archived projects and projects of archived customers out of the Track time choices', async () => {
+      api.getDashboard.mockResolvedValue(withArchived)
+      renderDashboard()
+
+      const select = await screen.findByLabelText('Kunde und Projekt')
+
+      expect([...select.options].map((o) => o.textContent)).toEqual(['Muster GmbH · Website'])
+    })
+
+    test('does not preselect the project of the newest entry when it is archived', async () => {
+      api.getDashboard.mockResolvedValue(withArchived)
+      renderDashboard()
+
+      expect(await screen.findByLabelText('Kunde und Projekt')).toHaveValue('7')
+    })
+
+    test('keeps archived work in the figures and the recent entries, with a disabled Resume button', async () => {
+      api.getDashboard.mockResolvedValue(withArchived)
+      const { onResume } = renderDashboard()
+      const section = within(await screen.findByRole('region', { name: 'Letzte Einträge' }))
+
+      const archivedResume = section.getByRole('button', { name: 'Fortsetzen: Pflege, Updates' })
+      await userEvent.click(archivedResume)
+
+      expect(archivedResume).toHaveAttribute('aria-disabled', 'true')
+      expect(archivedResume).toHaveAccessibleDescription('Dieses Projekt ist archiviert. Stelle es zuerst wieder her.')
+      expect(onResume).not.toHaveBeenCalled()
+      expect(section.getByRole('button', { name: 'Fortsetzen: Shop' })).toHaveAttribute('aria-disabled', 'true')
+      expect(screen.getAllByText('Berger').length).toBeGreaterThan(0)
+    })
+
+    test('tells to add a project when all of them are archived', async () => {
+      api.getDashboard.mockResolvedValue({ ...data, projects: data.projects.map((p) => ({ ...p, archived_at: archivedAt })) })
+      renderDashboard()
+
+      expect(await screen.findByText('Lege zuerst auf der Seite Zeiterfassung einen Kunden und ein Projekt an.')).toBeInTheDocument()
+    })
+  })
+
   describe('Resume on a recent entry', () => {
     const recentSection = async () => within(await screen.findByRole('region', { name: 'Letzte Einträge' }))
 

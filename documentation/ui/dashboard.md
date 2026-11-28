@@ -24,6 +24,8 @@ A card with two tabs, *Timer* and *Manual entry* (German: *Nachtragen*). The tab
 (`components/Tabs.jsx`): one tab stop, the arrow keys, Home and End switch tabs. Both panels stay mounted, so a typed
 description survives switching.
 
+The *Customer and project* choice lists only active work: archived projects and projects of archived customers are left out ([Archiving](time-tracking.md#archiving)), and **Resume** on a recent entry of archived work is disabled. The figures, the chart, the billing table and the recent entries still include archived work, so the numbers of a past month do not change.
+
 - **Timer, stopped:** a *Customer and project* select (all projects as "Customer · Project", preselected with the
   project of the newest entry), the description and **Start**.
 - **Timer, running:** the customer, the project, *Running since 09:12*, the clock and **Stop**. It is the same timer as

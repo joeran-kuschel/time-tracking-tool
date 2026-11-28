@@ -76,6 +76,16 @@ describe('Invoices', () => {
       expect(api.previewInvoice).not.toHaveBeenCalled()
     })
 
+    test('lists archived customers in a group named Archiviert, and an invoice can still be prepared for one', async () => {
+      renderPage([...customers, { id: 3, name: 'Alt AG', archived_at: '2026-09-01T10:00:00Z' }])
+
+      expect(within(within(customerSelect()).getByRole('group', { name: 'Archiviert' })).getAllByRole('option').map((o) => o.textContent)).toEqual(['Alt AG'])
+      await selectCustomer('Alt AG')
+      await screen.findByRole('region', { name: 'Rechnung für Muster GmbH' })
+
+      expect(api.previewInvoice).toHaveBeenCalledWith(expect.objectContaining({ customerId: 3 }))
+    })
+
     test('works without customers', async () => {
       renderPage([])
 

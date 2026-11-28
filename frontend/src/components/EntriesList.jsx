@@ -11,6 +11,7 @@ import ResumeButton, { ResumeHints } from './ResumeButton'
 import EntryText from './EntryText'
 import EntrySelect from './EntrySelect'
 import SelectCheckbox from './SelectCheckbox'
+import { isArchived } from '../archive'
 import { tasksOf } from '../tasks'
 
 const dateTime = { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }
@@ -39,7 +40,7 @@ function EntryRow({ entry, projects, onUpdate, onDelete, onDeleted, resume, task
       <tr>
         <td colSpan={selection ? 6 : 5} className={`${cell} py-3`}>
           {editable.mode === 'edit' ? (
-            <EntryForm entry={entry} projects={projects} taskSuggestions={taskSuggestions} submitLabel={t`Save`} onSubmit={editable.save}
+            <EntryForm entry={entry} projects={projects.filter((p) => !isArchived(p) || p.id === entry.project_id)} taskSuggestions={taskSuggestions} submitLabel={t`Save`} onSubmit={editable.save}
               onCancel={editable.cancel} error={editable.error} autoFocus />
           ) : (
             <ConfirmDelete message={t`Delete the entry from ${start}?`} onConfirm={editable.remove}

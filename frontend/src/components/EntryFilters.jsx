@@ -2,6 +2,7 @@ import { useId, useRef, useState } from 'react'
 import { ChevronDownIcon, ChevronUpIcon, XMarkIcon } from '@heroicons/react/24/outline'
 import { msg } from '@lingui/core/macro'
 import { Plural, Trans, useLingui } from '@lingui/react/macro'
+import ArchivableOptions from './ArchivableOptions'
 import { isReversed, periodPreset, presets } from '../filters'
 import { ui } from '../ui'
 
@@ -142,7 +143,7 @@ function EntryFilters({ filters, customers, projects, firstDay, onChange, onSear
             className={ui.select}
           >
             <option value="">{t`All customers`}</option>
-            {customers.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            <ArchivableOptions records={customers} />
           </select>
         </div>
 
@@ -156,7 +157,7 @@ function EntryFilters({ filters, customers, projects, firstDay, onChange, onSear
             className={`${ui.select} disabled:opacity-60`}
           >
             <option value="">{t`All projects`}</option>
-            {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+            <ArchivableOptions records={projects} />
           </select>
         </div>
 

@@ -94,6 +94,20 @@ describe('useActiveEntry', () => {
     expect(result.current.activeEntry).toMatchObject({ id: 42 })
   })
 
+  test('says the project is archived when the backend refuses to start or resume for it', async () => {
+    api.getActiveEntry.mockResolvedValue(null)
+    api.createTimeEntry.mockRejectedValue(new ApiError(422, 'This project is archived. Restore it first'))
+    api.resumeTimeEntry.mockRejectedValue(new ApiError(422, 'This project is archived. Restore it first'))
+    const { result } = await renderLoaded()
+
+    await act(async () => { await result.current.start(project, '') })
+    expect(result.current.error).toBe('Timer konnte nicht gestartet werden. Dieses Projekt ist archiviert. Stelle es zuerst wieder her.')
+
+    await act(async () => { await result.current.resume({ id: 5 }, project) })
+    expect(result.current.error).toMatch(/Dieses Projekt ist archiviert\. Stelle es zuerst wieder her\.$/)
+    expect(result.current.activeEntry).toBeNull()
+  })
+
   test('shows the other running timer when the backend refuses a second one', async () => {
     api.getActiveEntry.mockResolvedValueOnce(null).mockResolvedValueOnce(running)
     api.createTimeEntry.mockRejectedValue(new ApiError(409, 'A timer is already running'))

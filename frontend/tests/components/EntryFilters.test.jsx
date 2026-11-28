@@ -46,6 +46,24 @@ describe('EntryFilters', () => {
     expect(await axe(container)).toHaveNoViolations()
   })
 
+  test('lists archived customers and projects in a group named Archiviert, after the active ones', () => {
+    const archivedAt = '2026-09-01T10:00:00Z'
+    render(
+      <EntryFilters
+        filters={openingFilters(new Date(2026, 8, 23))}
+        customers={[{ id: 3, name: 'Alt AG', archived_at: archivedAt }, ...customers]}
+        projects={[{ id: 9, name: 'Alt', archived_at: archivedAt }, ...projects]}
+        onChange={() => {}} onSearch={() => {}} onReset={() => {}}
+      />
+    )
+
+    const customerSelect = screen.getByLabelText('Kunde')
+    expect([...customerSelect.options].map((o) => o.textContent)).toEqual(['Alle Kunden', 'Muster GmbH', 'Neu AG', 'Alt AG'])
+    expect(within(customerSelect).getByRole('group', { name: 'Archiviert' })).toHaveTextContent('Alt AG')
+    const projectSelect = screen.getByLabelText('Projekt')
+    expect(within(projectSelect).getByRole('group', { name: 'Archiviert' })).toHaveTextContent('Alt')
+  })
+
   test('is a named search landmark with a labelled field for every filter', () => {
     render(<Harness />)
 
