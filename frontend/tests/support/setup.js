@@ -17,8 +17,8 @@ if (typeof HTMLDialogElement !== 'undefined' && !HTMLDialogElement.prototype.sho
   }
 }
 
-// jsdom has no object URLs (the logo preview and downloads use them); each gets its own address
-if (typeof URL !== 'undefined' && !URL.createObjectURL) {
+// Stub object URLs (the logo preview and downloads use them): Vitest's own can't read the Blobs of jsdom 31.3.0
+if (typeof URL !== 'undefined') {
   let count = 0
   URL.createObjectURL = () => `blob:test/${++count}`
   URL.revokeObjectURL = () => {}
